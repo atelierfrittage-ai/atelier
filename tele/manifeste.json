@@ -1,16 +1,16 @@
 {
  "format": 1,
- "id": "20261126-1452",
- "date": 1795701171524,
- "empreinte": "acacdb0cffd72191ac7f709e4b9a53080fea96f403ed2e58c52d2a5569e61a14",
+ "id": "20261202-1552",
+ "date": 1796223158431,
+ "empreinte": "6f4318d3ec1b8835a4c8d309fb3676c68d12ae62c9beabe211f2aee1c37c1f05",
  "fichiers": {
   "Fours/Fours.html": {
    "sha256": "ee19576c84bd967cce83d91b24e93b1f3d718d6a2a4051bee710c01e9446efa1",
    "taille": 109243
   },
   "Lancements/Lancements.html": {
-   "sha256": "cb507706423981820c739dc575d01b100ac46ed190149de451fcc621f5dcdc5e",
-   "taille": 112190
+   "sha256": "0363fe39636321ee529f6973fb7e748b112d4797aa2d396dd0ddf2a55c5d3963",
+   "taille": 113215
   },
   "Liaison/Liaison.html": {
    "sha256": "350960a21370fcfd7080f772ce434f79fbcd46c8742519ea65b0c1a9834c6199",
@@ -41,8 +41,8 @@
    "taille": 8702
   },
   "Pack-Tablettes/console/ecran-liaison.html": {
-   "sha256": "94ca46867e339e4ef95c0e159273b71def46f8fca09aeabe62d390a5d7496b16",
-   "taille": 14374
+   "sha256": "8c61695880da77fc9d47ba7eeb804936e89f352315bd1388233a1d2fdd2b242e",
+   "taille": 16103
   },
   "Pack-Tablettes/console/ecran-maintenance.html": {
    "sha256": "3b12586c3cd2535ff6c36e2bb776c6497efdb052b7c073c4362240637c812710",
@@ -53,16 +53,16 @@
    "taille": 28130
   },
   "Pack-Tablettes/console/ecran.html": {
-   "sha256": "2813911d009f29c52d0a3e588630e571fef12c20c91464b6a58772d5b98eec0d",
-   "taille": 12215
+   "sha256": "d7407be173d4b9900add501ed3bf75465cf350bdec4ca7acb12b69b3f0d9efc2",
+   "taille": 12786
   },
   "Pack-Tablettes/console/serveur.mjs": {
-   "sha256": "21efd2aa2d35ab392b598c4a9d5c22cb535117f3a5b36f63475cdd4ec382ea87",
-   "taille": 271591
+   "sha256": "f8b0aed2993ee67f8dac5506601703a346c8f2825dfd48e1f01ebf5dddf0ec55",
+   "taille": 278651
   },
   "Pack-Tablettes/console/tele.html": {
-   "sha256": "88a8dbf926b73864bf71143c5c4f52581eee951462eca8068d2143c4480fce60",
-   "taille": 31588
+   "sha256": "76f0f178a7c9463f9fdad6858284a87d77bb62580fe93f2b3d3070b60a1be8c4",
+   "taille": 32514
   },
   "Pack-Tablettes/construire-unique.mjs": {
    "sha256": "c679e872e53e40f411405f5001209c909d42ee0cf89b102b51c1f46142e52999",
@@ -86,7 +86,7 @@
   }
  },
  "paquet": {
-  "taille": 1401115,
-  "sha256": "df7f73a7601dbd25e86e39e6728525e6db2932790951d3fcc8f4e463fe561309"
+  "taille": 1412710,
+  "sha256": "33282c6c649dd5020c00c92d643adebf3ead9a821fe6197fdae83537f1aadb2d"
  }
 }

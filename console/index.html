@@ -3128,7 +3128,7 @@ const Surveillance=(()=>{
     for(const p of t.split(';').slice(1)){const i=p.indexOf('=');if(i>0)o[p.slice(0,i)]=p.slice(i+1)}
     const num=k=>o[k]!==undefined&&o[k]!==''&&o[k]!=='?'&&!isNaN(+o[k])?+o[k]:null;
     const th=/^0x[0-9a-f]{1,8}$/i.test(o.th||'')?parseInt(o.th,16):null,bit=b=>th==null?null:!!(th&b);
-    const rb=String(o.rb||'').split(',').map(x=>{const m=/^([0-9a-z]+)([pb])([0-9a-z]*)$/.exec(x);return m?{d:d36(m[1]),brutal:m[2]==='b',vivant:m[3]?d36(m[3]):0}:null}).filter(Boolean);
+    const rb=String(o.rb||'').split(',').map(x=>{const m=/^([0-9a-z]{5})([pb])([0-9a-z]*)$/.exec(x);return m?{d:d36(m[1]),brutal:m[2]==='b',vivant:m[3]?d36(m[3]):0}:null}).filter(Boolean);
     return {vide:false,modele:String(o.mo||'').slice(0,40),throttled:th,sousTension:bit(0x1),sousTensionDepuis:bit(0x10000),
       chaleur:bit(0x8),chaleurDepuis:bit(0x80000),v5:num('v5'),temp:num('t'),lectureSeule:o.ro==='1'?true:o.ro==='0'?false:null,
       erreurs:num('je'),ext4:num('fe'),ext4T:o.ft?d36(o.ft):0,libre:num('li'),libreGo:num('lg'),memoire:num('me'),charge:num('ch'),
@@ -3189,12 +3189,20 @@ const Surveillance=(()=>{
   function liste(tabs,site,o){
     o=o||{};const S=Object.assign({},SURV_SEUILS,o.seuils||{}),now=o.maintenant||Date.now(),l=[];
     const nh=/^(\d\d):(\d\d)$/.exec(S.nuit)||[0,4,30],nuit=+nh[1]*60+(+nh[2]);
+    // Règles réellement vérifiées pour chaque appareil (« id|règle ») : seule une règle vérifiée et sans problème permet
+    // d'oublier une ligne ignorée (2026-11-27, relecteur passe 3). Une règle sautée (télé en veille, santé mesurée il y a
+    // plus de 2 h…) ne dit pas que le problème a disparu : sans cela la ligne ignorée revenait chaque matin.
+    const evaluees=new Set();
     for(const t of tabs||[]){
       const zone=String(t.zone||'').trim(),e=String(t.etat||''),vu=dateVu(t.vu),age=vu?now-vu:Infinity;
       if(!vu||age>S.oubliJ*24*H||ignore(zone))continue;
       const tele=/^Télé · /.test(zone)||/^Télé · /.test(e);
       // Tablette : seulement le pack en ligne (version envoyée) ; « fichier » = ancienne copie, essai.
       if(!tele&&(!t.version||t.version==='fichier'))continue;
+      const vue=(...r)=>{for(const x of r)evaluees.add(t.id+'|'+x)};
+      // « Pas vue » : pas vérifiable pour une télé muette qui est probablement en veille (règle 2a sautée).
+      if(!(tele&&age>S.teleMuetteMin*60000&&age<=S.vuH*H&&veilleProbable(e,vu,now)))vue('absent');
+      if(!tele)vue('bloquees','horsligne','place');
       const appareil=tele?'Télé « '+(zone.replace(/^Télé · /,'')||t.id)+' »':(zone.split(' · ').slice(0,2).join(' · ')||t.nom||t.id);
       const vuTxt='dernier contact il y a '+duree(age)+' ('+t.vu+')';
       // cle : « s|appareil|règle|détail » (s = À surveiller ; les clés de l'ancien encadré « Alertes » n'ont pas ce début).
@@ -3212,6 +3220,7 @@ const Surveillance=(()=>{
       // 3. Pas à jour : version différente de celle qu'elle doit avoir, alors qu'elle s'est connectée plus d'1 h après
       //    la publication. publie = heure de la publication (version.json, 2026-11-24) ; avant : heure de construction.
       if(!tele&&site&&site.id){
+        vue('version');
         const cn=(site.tablettes||{})[t.id],canal=cn&&cn.canal||'normale';
         const c=canal==='bloquee'?null:canal==='test'&&site.test?site.test:site,pub=c&&(Number(c.publie)||Number(c.date)||0);
         if(c&&t.version!==c.id&&pub&&vu>pub+S.majH*H)
@@ -3229,6 +3238,7 @@ const Surveillance=(()=>{
       // 4a. Télé sans son : le Raspberry ne trouve aucune sortie son HDMI (musique de fond réglée). Normal en veille
       //     (télé éteinte) : pas signalé.
       const enVeille=/ · veille (cec|hdmi|noir|attente)(?=[ \/]|$)/.test(e);
+      if(!enVeille)vue('son');
       if(/ · musique [a-z0-9]+\/aucune(?= · |$)/.test(e)&&!enVeille)
         add('son','att','Télé sans son : aucune sortie son HDMI trouvée','vue le '+t.vu,'Vérifier que la télé est allumée et que le câble HDMI est branché : le Raspberry réessaie seul toutes les 30 s.','aucune');
       // 4b. Redémarrage hors de celui de la nuit (fenêtre de 15 min avant à 45 min après) : à vérifier seulement, une
@@ -3237,6 +3247,7 @@ const Surveillance=(()=>{
       //     ci-dessous dit déjà ce redémarrage.
       const d=dateDemarre(e,now),sa=sante(t.sante),frais=sa&&!sa.vide&&sa.h>now-S.santeH*H;
       const coupures=frais?sa.rb.filter(x=>x.brutal&&x.d>now-S.redemH*H&&x.d<=now+H):[];
+      if(d)vue('redemarrage');
       if(d&&!(d.h>=nuit-15&&d.h<=nuit+45)&&!coupures.some(x=>Math.abs(x.d-d.t)<15*60000))
         add('redemarrage',now-d.t<S.redemH*H?'att':'info','Télé redémarrée le '+d.txt+', en dehors du redémarrage de nuit ('+S.nuit+')','il y a '+duree(Math.max(0,now-d.t)),
           'À vérifier : normal après une mise à jour par carte SD ; sinon, vérifier l’alimentation du Raspberry.',d.txt);
@@ -3244,6 +3255,8 @@ const Surveillance=(()=>{
       //    « pas vue » le dit). Les clés ne reprennent pas les valeurs mesurées (température…) : une ligne ignorée ne
       //    revient pas à chaque mesure, seulement si le problème change de nature.
       if(!frais)continue;
+      vue('veillesanscec','alim','sdlecture','sderreurs','chaleur','placesd','wifi','coupure','redemarrages');
+      if(!enVeille)vue('eteinte');
       const mes='mesuré le '+quand(sa.h);
       // Veille (2026-11-26, tele-fraisage restée éteinte un matin après sa veille) : le Raspberry a essayé de la
       // rallumer 10 min sans succès. Plus signalé dès qu'elle est revue allumée (vx retiré) ou que le son HDMI revient,
@@ -3283,7 +3296,10 @@ const Surveillance=(()=>{
           'Regarder la santé de ce Raspberry (console › Télés) : alimentation, température, carte SD.',String(r7.length));
     }
     const rang={err:0,att:1,info:2};
-    return l.sort((a,b)=>rang[a.niv]-rang[b.niv]||b.age-a.age);
+    l.sort((a,b)=>rang[a.niv]-rang[b.niv]||b.age-a.age);
+    // Propriété non énumérable : la liste reste une simple liste de lignes pour le reste des pages.
+    Object.defineProperty(l,'evaluees',{value:evaluees,enumerable:false});
+    return l;
   }
   // Compte par niveau, pour la pastille de l'accueil.
   const resume=l=>({total:l.length,err:l.filter(a=>a.niv==='err').length,att:l.filter(a=>a.niv==='att').length,info:l.filter(a=>a.niv==='info').length});
@@ -3291,11 +3307,12 @@ const Surveillance=(()=>{
   // {clé: heure}). Une ligne ignorée revient si le problème change (autre clé). Quand le problème a disparu, sa clé est
   // oubliée (aOublier) : la même panne qui revient plus tard s'affiche de nouveau. On n'oublie que ce qu'on a pu
   // vérifier : appareil présent dans la liste lue, et règle « pas à jour » seulement si le site du pack est connu.
+  // (2026-11-27) Et seulement une règle vérifiée cette fois pour cet appareil (l.evaluees, donné par liste()).
   const visibles=(l,ign)=>l.filter(a=>!(ign&&ign[a.cle]));
   const ignorees=(l,ign)=>l.filter(a=>!!(ign&&ign[a.cle]));
   function aOublier(l,tabs,ign,site){
-    const ids=new Set((tabs||[]).map(t=>t.id)),cles=new Set(l.map(a=>a.cle));
-    return Object.keys(ign||{}).filter(k=>{const m=/^s\|([^|]+)\|([a-z]+)\|/.exec(k);return !!m&&ids.has(m[1])&&!cles.has(k)&&!(m[2]==='version'&&!(site&&site.id))});
+    const ids=new Set((tabs||[]).map(t=>t.id)),cles=new Set(l.map(a=>a.cle)),ev=l&&l.evaluees;
+    return Object.keys(ign||{}).filter(k=>{const m=/^s\|([^|]+)\|([a-z]+)\|/.exec(k);return !!m&&ids.has(m[1])&&!cles.has(k)&&!(m[2]==='version'&&!(site&&site.id))&&(!ev||ev.has(m[1]+'|'+m[2]))});
   }
   return {liste,resume,visibles,ignorees,aOublier,sante,santeLignes,SEUILS:SURV_SEUILS};
 })();
@@ -6366,7 +6383,19 @@ S.tv={d:null,lu:0,err:'',b:null,msg:null,occupe:false,envoi:'',envoiPct:null,env
 const tvMod=()=>CONSOLE_PC&&droit('teles')==='modif';
 async function tvCharger(force){
   const T=S.tv;if(T.d&&!force&&Date.now()-T.lu<15000)return;
-  try{T.d=await apiPC('/api/teles');T.lu=Date.now();T.err=''}catch(x){if(x.message==='session')throw x;T.err=x.message}
+  try{T.d=tvPropre(await apiPC('/api/teles'));T.lu=Date.now();T.err=''}catch(x){if(x.message==='session')throw x;T.err=x.message}
+}
+// Liste relue remise en forme (2026-11-27, relecteur passe 4) : un contenu de télé abîmé (images ou vidéos absentes,
+// contenu qui n'est pas un objet) ne doit jamais faire planter la page Télés : sinon impossible de le réparer d'ici.
+function tvPropre(d){
+  d=d&&typeof d==='object'?d:{};d.teles=Array.isArray(d.teles)?d.teles.filter(t=>t&&typeof t==='object'):[];
+  for(const t of d.teles){
+    const c=t.contenu=t.contenu&&typeof t.contenu==='object'?t.contenu:{type:'aucun'};
+    if(c.type==='image'&&!Array.isArray(c.images))c.images=[];
+    if(c.type==='video'&&!Array.isArray(c.videos))c.videos=[];
+    if(c.type==='message'&&c.ensuite&&typeof c.ensuite!=='object')c.ensuite=null;
+  }
+  return d;
 }
 // t (télé de la liste) : pour l'écran tournant, le nombre de messages affichés dans son tour.
 function tvResume(c,t){
@@ -6374,10 +6403,12 @@ function tvResume(c,t){
   if(c.type==='ecran'&&c.ecran==='tournant'){const n=t&&t.tournantPropre&&t.tournant?tvMsgActifs(t.tournant.messages):0;return 'Écran tournant'+(n?' · '+n+' message'+(n>1?'s':''):'')}
   if(c.type==='ecran')return c.ecran==='maintenance'?'Maintenance — '+secNom(c.secteur):c.ecran==='liaison'?'Cahier de liaison — '+secNom(c.secteur):(TV_ECRANS.find(x=>x[0]===c.ecran)||[0,c.ecran])[1];
   if(c.type==='message')return (c.niveau==='important'?'! Important : ':'Message : ')+'« '+String(c.titre||c.texte||'').slice(0,50)+' »'+(c.fin?' jusqu’à '+heureFr(c.fin)+(new Date(c.fin).toDateString()!==new Date().toDateString()?' le '+dateFr(c.fin):'')+(c.ensuite?', puis '+tvResume(c.ensuite):''):'');
-  if(c.type==='image')return (c.nom?'« '+c.nom+' »':'Images')+' · '+c.images.length+' page'+(c.images.length>1?'s':'')+(c.images.length>1?' (toutes les '+c.duree+' s)':'');
+  if(c.type==='image'){const n=(c.images||[]).length;return (c.nom?'« '+c.nom+' »':'Images')+' · '+n+' page'+(n>1?'s':'')+(n>1?' (toutes les '+c.duree+' s)':'')}
   if(c.type==='web')return 'Page internet · '+c.adresse;
   if(c.type==='video'){const l=c.videos||[],son=c.son?' · avec le son':'';
     return l.length===1?'Vidéo · '+l[0].nom+son:'Vidéos à la suite · '+l.length+' : '+l.map(v=>v.nom).join(', ').slice(0,90)+son}
+  // Contenu illisible dans Google (2026-11-27) : remplacé par « rien » côté PC ; le dire pour qu'on le règle de nouveau.
+  if(c.abime)return 'Contenu illisible dans Google : choisissez de nouveau ce que la télé affiche';
   return 'Rien (écran d’attente)';
 }
 // Santé du Raspberry de chaque télé (2026-11-26, demande : « des données sur les Raspberry des télés ») : mêmes mots que
@@ -8525,6 +8556,8 @@ async function action(op,extra,ok){
   return j;
 }
 const versionsDe=parts=>{const v={};parts.forEach(x=>{const b=x==='commun'?brouillonCommun():brouillonDuSecteur(x);if(b)v[x]=b.maj});return v};
+// « Remplacer » (import, revenir à une version ; 2026-11-27) : versions des parties occupées données par le refus du script ; sinon de tous les brouillons montrés (le script ne contrôle que les parties occupées).
+const versionsOccupes=occ=>versionsDe(occ&&occ.length?occ:secteursPerim().concat(['commun']));
 const proposer=parts=>action('flux-proposer',{ecran:ecranPour(parts[0]),parts,versions:versionsDe(parts)},'Proposé à la validation. L’administrateur le publiera (ou le refusera avec un motif).');
 async function publier(parts){
   const j=await action('flux-publier',{parts,versions:versionsDe(parts)},'Publié.');
@@ -9002,9 +9035,11 @@ async function importer(){
     ecrireLocal();F.imp=null;F.sel=null;F.selection=[];F.msg=['ok','Importé dans l’essai sur ce PC : '+g.etapes.length+' case(s). Rien n’est envoyé à Google.'];return;
   }
   if(fluxSale()){F.msg=['warn','Enregistrez ou annulez d’abord vos modifications en cours.'];return}
-  const j=await appel('flux-importer',{perim:F.d.perimetre,flux:f,nomFichier:I.nom,commun:I.commun,ecraser:I.ecraser});
+  // Remplacer : versions des brouillons occupés montrés à la personne (2026-11-27 : le script refuse sans elles).
+  const j=await appel('flux-importer',Object.assign({perim:F.d.perimetre,flux:f,nomFichier:I.nom,commun:I.commun,ecraser:I.ecraser},I.ecraser?{versions:versionsOccupes(I.occupes)}:{}));
   if(j.status===200){recevoir(j.data);F.imp=null;F.sel=null;F.selection=[];F.msg=['ok','<b>Importé dans le brouillon :</b> '+j.data.importe.etapes+' case(s), '+j.data.importe.liens+' flèche(s). Vérifiez le dessin, puis « Proposer à la validation ».'];return}
-  if(j.status===409){I.occupes=j.data.occupes||[];F.msg=['warn','<b>'+esc(j.data.error)+'</b>'];return}
+  // Brouillon changé entre-temps : lecture à jour reçue, la personne relit puis confirme de nouveau.
+  if(j.status===409){if(j.data&&j.data.lu)recevoir(j.data.lu);I.occupes=j.data.occupes||[];F.msg=['warn','<b>'+esc(j.data.error)+'</b>'];return}
   F.msg=['err','<b>'+esc((j.data&&j.data.error)||'Import refusé.')+'</b>'];
 }
 
@@ -9324,8 +9359,13 @@ document.addEventListener('click',async e=>{
       const j=await action('flux-refuser',{parts:[b.dataset.p],motif:m,versions:versionsDe([b.dataset.p])},'Brouillon refusé : le motif est affiché au secteur. Rien n’est perdu.');if(j&&j.status===200){F.valid.refus='';F.valid.journal=null}return redessiner()}
     if(a==='v-comparer'){const j=await appel('flux-versions-lire',{perim:F.d.perimetre,rev:Number(v)});F.valid.comparer=j.status===200?{rev:j.data.rev,flux:j.data.flux}:null;if(j.status!==200)F.msg=['err','<b>'+esc(j.data.error||'Version illisible.')+'</b>'];return redessiner()}
     if(a==='v-revenir'||a==='v-revenir-ok'){
-      const j=await appel('flux-revenir',{perim:F.d.perimetre,rev:Number(v),ecraser:a==='v-revenir-ok'});
-      if(j.status===409&&a==='v-revenir'){F.confirmer='revenir-'+v;F.msg=['warn','<b>'+esc(j.data.error)+'</b>'];return redessiner()}
+      // Comme l'import (2026-11-27, relecteur passe 3) : jamais par-dessus des modifications pas encore enregistrées.
+      if(fluxSale()){F.msg=['warn','Enregistrez ou annulez d’abord vos modifications en cours.'];return redessiner()}
+      // Remplacer : versions des brouillons montrés à la personne (2026-11-27, le script refuse sans elles, 409 + lu).
+      const ok=a==='v-revenir-ok';
+      const j=await appel('flux-revenir',Object.assign({perim:F.d.perimetre,rev:Number(v),ecraser:ok},ok?{versions:versionsOccupes(F.revOccupes)}:{}));
+      if(j.status===409&&j.data&&j.data.lu){recevoir(j.data.lu);F.revOccupes=j.data.occupes||F.revOccupes;F.confirmer='revenir-'+v;F.msg=['warn','<b>'+esc(j.data.error)+'</b>'];return redessiner()}
+      if(j.status===409&&a==='v-revenir'){F.revOccupes=j.data.occupes||[];F.confirmer='revenir-'+v;F.msg=['warn','<b>'+esc(j.data.error)+'</b>'];return redessiner()}
       if(j.status===200){recevoir(j.data);F.msg=['ok','Version '+esc(v)+' recopiée dans le brouillon : vérifiez-la, puis publiez-la.'];F.valid.journal=null}else F.msg=['err','<b>'+esc(j.data.error||'Refusé.')+'</b>'];
       return redessiner()}
     // Réglages et droits
