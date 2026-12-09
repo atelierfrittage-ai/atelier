@@ -1393,6 +1393,9 @@ function adresseScript(){
     try{const u=new URL(new URLSearchParams(location.search).get('google')||'');if(/^(localhost|127\.0\.0\.1)$/.test(u.hostname)&&/^https?:$/.test(u.protocol))return u.href}catch(e){}
     return '';
   }
+  // Console servie par le serveur Lynk (2026-12-04) : l'API est sur le même site, quelle que soit l'adresse rangée à la
+  // construction (celle de Google, pour la console publiée sur GitHub). CSP : connect-src 'self' (déjà permis).
+  if(location.protocol==='https:'&&/^lynk\.dentallgroup\.eu$/i.test(location.hostname))return location.origin+'/macros/s/lynk/exec';
   return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(GOOGLE_URL_PUBLIE)?GOOGLE_URL_PUBLIE:'';
 }
 const URL_SCRIPT=adresseScript();
@@ -1449,7 +1452,7 @@ const ICO={
 };
 const TEINTE={accueil:['#16a3ad','#0b6f78'],tableau:['#7c6cf0','#4b3bbd'],ecran:['#4f8fae','#24566e'],tablette:['#5d7f8c','#2c4752'],
   lancements:['#e08a17','#a35f00'],calendrier:['#f2a93b','#c27206'],parc:['#4f8fae','#24566e'],personnes:['#16a3ad','#0b6f78'],
-  maintenance:['#f2a93b','#c27206'],fiches:['#ef6b5b','#c0262d'],procedures:['#3b8fe0','#1d5aa6'],fours:['#e8743b','#b8461c'],liaison:['#2fa5c9','#1b6f92'],taches:['#3aa85b','#1f7a3a'],releve:['#16a3ad','#0b6f78'],
+  maintenance:['#f2a93b','#c27206'],fiches:['#ef6b5b','#c0262d'],procedures:['#3b8fe0','#1d5aa6'],fours:['#e8743b','#b8461c'],liaison:['#2fa5c9','#1b6f92'],plateaux:['#C2572B','#7A2F12'],taches:['#3aa85b','#1f7a3a'],releve:['#16a3ad','#0b6f78'],
   message:['#e0679b','#a8336a'],acces:['#0B8A96','#065E66'],droits:['#7c6cf0','#4b3bbd'],apparence:['#e0679b','#a8336a'],version:['#3b8fe0','#1d5aa6'],
   liaisons:['#5d6f78','#2c3e46'],aide:['#5d6f78','#2c3e46'],logo:['#16a3ad','#065E66'],rd:['#7349C2','#4C5BD4']};
 // Photos (2026-10-22) : sur tablette ou téléphone, « Prendre une photo » ouvre tout de suite la caméra arrière (capture) ;
@@ -2810,7 +2813,7 @@ async function actionMessages(b){
 // Listes = ce qui est MASQUÉ ; pour une personne ou un secteur, une partie absente = comme le rôle. Rôles : administrateur
 // seulement ; manager : ses secteurs et les personnes qu'il peut modifier (le script le vérifie).
 const D_ROLES=[['operateur','Opérateur'],['chef','Chef d’équipe'],['responsable','Responsable'],['admin','Administrateur']];
-const D_APPLIS=[['releve','Relève d’équipe'],['taches','Tâches à faire'],['fiches','Fiches réflexes'],['maintenance','Maintenance niveau 1'],['procedures','Procédures'],['lancements','Lancements machines'],['fours','Fours'],['liaison','Liaison'],['tableau','Tableau de bord']];
+const D_APPLIS=[['releve','Relève d’équipe'],['taches','Tâches à faire'],['fiches','Fiches réflexes'],['maintenance','Maintenance niveau 1'],['procedures','Procédures'],['lancements','Lancements machines'],['fours','Fours'],['liaison','Liaison'],['plateaux','Plateaux à rectifier'],['tableau','Tableau de bord']];
 const D_ONGLETS={
   releve:[['atelier','L’atelier'],['releve','Faire la relève'],['historique','Historique'],['reglages','Réglages']],
   taches:[['saisie','Je coche mes tâches'],['board','Historique'],['reglages','Réglages']],
@@ -2818,6 +2821,7 @@ const D_ONGLETS={
   maintenance:[['faire','Je fais une maintenance'],['suivi','Suivi'],['calendrier','Calendrier'],['ecran','Écran télé'],['reglages','Réglages']],
   procedures:[['consulter','Consulter'],['suivi','Suivi'],['reglages','Réglages']],
   lancements:[['atelier','À lancer · Machines'],['ecran','Écran atelier'],['historique','Historique']],
+  plateaux:[['saisie','Saisie du jour'],['stock','Stock'],['personnes','Par personne'],['historique','Historique'],['reglages','Réglages']],
   fours:[['fours','Les fours'],['ecran','Écran télé'],['historique','Historique']],
   liaison:[['alire','À lire'],['ouverts','Ouverts du secteur'],['resolus','Résolus']],
   tableau:[['now','Maintenant'],['personnes','Personnes'],['personne','Une personne'],['fil','Fil d’activité'],['depannages','Dépannages & maint.'],['procedures','Procédures'],['machines','Machines'],['equipes','Équipes'],['taches','Qui fait quoi'],['releves','Relèves'],['donnees','Données']]
@@ -4316,6 +4320,8 @@ PAGES.liaisons=async()=>{
     '<p class="hint">'+(((e.reglages||{}).projet||{}).trouve?'Trouvé : '+esc(e.reglages.projet.trouve):'<b style="color:var(--warn)">Dossier du projet introuvable sur ce PC</b> : la partie « Script Google » ne peut pas fonctionner.')+'</p></section>';
   h+='<section class="card" style="margin-top:16px"><h2>Site internet (GitHub)</h2><div class="form"><label class="lbl">Nom du compte<input class="in" id="pcGhP" value="'+esc(g.proprietaire||'')+'" autocomplete="off"></label>'+
     '<label class="lbl">Dépôt<input class="in" id="pcGhD" value="'+esc(g.depot||'')+'" autocomplete="off"></label><label class="lbl">Branche<input class="in" id="pcGhB" value="'+esc(g.branche||'main')+'" autocomplete="off"></label>'+
+     // Serveur Lynk (2026-12-04) : adresse de l'API de publication ; vide = GitHub. Jour J : https://lynk.dentallgroup.eu/depot
+     '<label class="lbl">Adresse de publication<input class="in" id="pcGhA" value="'+esc(g.api||'')+'" placeholder="vide = GitHub · serveur Lynk : https://lynk.dentallgroup.eu/depot" autocomplete="off"></label>'+
     '<label class="lbl">Jeton '+(g.jeton?'<span class="tag ok">✓ défini</span>':'<span class="tag warn">pas défini</span>')+'<input class="in" type="password" id="pcGhJ" placeholder="vide = inchangé" autocomplete="new-password"></label></div>'+
     '<div class="row" style="margin-top:12px"><button class="btn pri" data-pc="reglages">Enregistrer les liaisons</button><button class="btn" data-pc="tester">Tester GitHub</button>'+(g.jeton?(S.confirmPC==='oubli'?'<button class="btn dan plein" data-pc="oubli-ok">Oui, effacer le jeton</button><button class="btn" data-pc="non">Annuler</button>':'<button class="btn dan" data-pc="oubli">Effacer le jeton</button>'):'')+'</div></section>';
   return h;
@@ -6981,7 +6987,7 @@ setInterval(()=>{if(CONSOLE_PC&&S.moi&&S.page==='teles'&&S.tv&&!S.tv.b&&!S.tv.oc
 // Administration et apparence (lot 7c, 2026-10-15) : mêmes réglages que l'Administration des tablettes (Apparence,
 // Site et secteurs, Secteurs et zones), administrateur seulement, enregistrés par le script (administration-ecrire).
 // Personnes, Qui voit quoi et Parc machines ont leurs propres parties. L'ancienne console reste en secours (#gerer).
-const ADM_TEXTES={releve:'État des machines et consignes entre équipes',taches:'Je coche les tâches que je prends',fiches:'J’ai un problème sur une machine',maintenance:'Je fais une maintenance guidée',procedures:'Je consulte une procédure claire, étape par étape',lancements:'Fichiers à lancer et état des machines',fours:'Minuteur des fours de traitement thermique',liaison:'Cahier entre les équipes',tableau:'Suivi des relèves et du « qui fait quoi »'};
+const ADM_TEXTES={releve:'État des machines et consignes entre équipes',taches:'Je coche les tâches que je prends',fiches:'J’ai un problème sur une machine',maintenance:'Je fais une maintenance guidée',procedures:'Je consulte une procédure claire, étape par étape',lancements:'Fichiers à lancer et état des machines',fours:'Minuteur des fours de traitement thermique',liaison:'Cahier entre les équipes',plateaux:'Suivi des plateaux à reconditionner',tableau:'Suivi des relèves et du « qui fait quoi »'};
 const ADM_COULEURS=[['#0b8a96','Bleu-vert'],['#1f6fd1','Bleu'],['#1f7a3a','Vert'],['#6a4bc4','Violet'],['#c0262d','Rouge'],['#c27206','Orange'],['#2c3e46','Ardoise']];
 const ADM_INACTIVITE=[5,10,15,20,30,60,0];
 const admNomAppli=id=>(D_APPLIS.find(a=>a[0]===id)||[id,id])[1];
@@ -7097,7 +7103,7 @@ async function actionPC(b){
     else if(act==='historique'){S.histoPC=await apiPC('/api/historique')}
     else if(act==='revenir-ok'){await apiPC('/api/revenir',{sha:b.dataset.sha});S.histoPC=null;S.msgPC=['ok','Retour fait : les tablettes reprennent cette version.']}
     else if(act==='reglages'){const v=id=>{const x=document.getElementById(id);return x?x.value:''};
-      const go={url:v('pcGoU').trim()},gh={proprietaire:v('pcGhP'),depot:v('pcGhD'),branche:v('pcGhB')};if(v('pcGoC').trim())go.code=v('pcGoC').trim();if(v('pcGhJ').trim())gh.jeton=v('pcGhJ').trim();
+      const go={url:v('pcGoU').trim()},gh={proprietaire:v('pcGhP'),depot:v('pcGhD'),branche:v('pcGhB'),api:v('pcGhA').trim()};if(v('pcGoC').trim())go.code=v('pcGoC').trim();if(v('pcGhJ').trim())gh.jeton=v('pcGhJ').trim();
       await apiPC('/api/reglages',{github:gh,google:go,projet:v('pcProjet').trim()});S.msgPC=['ok','Liaisons enregistrées.'+(go.url!==GOOGLE_URL_PUBLIE?' Rechargez la page pour utiliser la nouvelle adresse Google.':'')]}
     else if(act==='tester'){const r=await apiPC('/api/tester',{});S.msgPC=['ok','GitHub répond : dépôt '+(r.prive?'privé':'public')+(r.url?' · site '+esc(r.url):'')+'.']}
     else if(act==='oubli-ok'){await apiPC('/api/reglages',{github:{oublierJeton:true}});S.msgPC=['ok','Jeton GitHub effacé de ce PC.']}

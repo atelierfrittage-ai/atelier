@@ -1,8 +1,8 @@
 {
  "format": 1,
- "id": "20261202-1552",
- "date": 1796223158431,
- "empreinte": "6f4318d3ec1b8835a4c8d309fb3676c68d12ae62c9beabe211f2aee1c37c1f05",
+ "id": "20261209-1211",
+ "date": 1796814663605,
+ "empreinte": "46d45142ac6026affe3fb7c55f91b73d00d6b705743f0fa9f8d4ff60c387404d",
  "fichiers": {
   "Fours/Fours.html": {
    "sha256": "ee19576c84bd967cce83d91b24e93b1f3d718d6a2a4051bee710c01e9446efa1",
@@ -17,8 +17,8 @@
    "taille": 112457
   },
   "Maintenance niveau 1/Maintenance-niveau-1.html": {
-   "sha256": "b86346aa199aa831ae0b3b41dbb55c0ede0469dfc051f484e13c534bb90e33cd",
-   "taille": 381978
+   "sha256": "65fa1879a9c66ab4acbe798b32690a3e04f05c0851166e10eb58010b5e643955",
+   "taille": 382099
   },
   "Pack-Tablettes/Que-faire-si.html": {
    "sha256": "a6f049d0f83e8b337d380d6992a6dae5ea95f78413d04dc3c5458ab6876af399",
@@ -33,8 +33,8 @@
    "taille": 48038
   },
   "Pack-Tablettes/commun/pack.js": {
-   "sha256": "8b8fb72741a588769f6e1ab4dd90127007f10505eccde9381fa010162d5575f8",
-   "taille": 92229
+   "sha256": "0222c8b89ef4a5b7f7b4559016c2c369666c54a65a787dbec584f9c2c604020d",
+   "taille": 94392
   },
   "Pack-Tablettes/console/ecran-fours.html": {
    "sha256": "84a155f3e2155ae65165889b5384e0bc7001e56fb26c26322471177f1832b394",
@@ -57,16 +57,16 @@
    "taille": 12786
   },
   "Pack-Tablettes/console/serveur.mjs": {
-   "sha256": "f8b0aed2993ee67f8dac5506601703a346c8f2825dfd48e1f01ebf5dddf0ec55",
-   "taille": 278651
+   "sha256": "eb5f9fdf07a2e349fdd91791e4d67cf4364cb5aeb521e286e39bfcdba3dc7671",
+   "taille": 280192
   },
   "Pack-Tablettes/console/tele.html": {
    "sha256": "76f0f178a7c9463f9fdad6858284a87d77bb62580fe93f2b3d3070b60a1be8c4",
    "taille": 32514
   },
   "Pack-Tablettes/construire-unique.mjs": {
-   "sha256": "c679e872e53e40f411405f5001209c909d42ee0cf89b102b51c1f46142e52999",
-   "taille": 50920
+   "sha256": "4ec833b1f9ad1eef2af8656ae37460bd60fc0992e9c630f0d282aede463c1a93",
+   "taille": 50970
   },
   "Pack-Tablettes/secteurs/fraisage.js": {
    "sha256": "aecb5ae98aab6abaa2a65d2733a5481337666936fb997371bb6e5bfcc97da52a",
@@ -86,7 +86,7 @@
   }
  },
  "paquet": {
-  "taille": 1412710,
-  "sha256": "33282c6c649dd5020c00c92d643adebf3ead9a821fe6197fdae83537f1aadb2d"
+  "taille": 1416663,
+  "sha256": "2efab5b75998b1bf0e4b263fddd9f2f9fa5f80458e0c4f850d399dfb3252a70e"
  }
 }

@@ -25,6 +25,8 @@ self.addEventListener('fetch',function(e){
   var req=e.request,url=new URL(req.url);
   if(req.method!=='GET'||url.origin!==location.origin)return; // Google, etc. : jamais touchés
   if(/version\.json$/.test(url.pathname)||/sw\.js$/.test(url.pathname))return; // toujours le site
+  // Serveur Lynk (2026-12-04) : l'API du script (même site), le dépôt de publication et /sante ne sont jamais gardés en copie.
+  if(/^\/(macros|depot)\//.test(url.pathname)||url.pathname==='/sante')return;
   // Téléchargement d'une nouvelle version par la page (en-ligne.js) : toujours le site, rien n'est gardé ici.
   if(url.searchParams.has('maj')||/\/versions\//.test(url.pathname))return;
   // Console en ligne (<site>/console/, 2026-10-15) : une autre page, jamais remplacée par la copie du pack.
