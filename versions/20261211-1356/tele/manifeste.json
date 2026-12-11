@@ -1,8 +1,8 @@
 {
  "format": 1,
- "id": "20261209-1211",
- "date": 1796814663605,
- "empreinte": "46d45142ac6026affe3fb7c55f91b73d00d6b705743f0fa9f8d4ff60c387404d",
+ "id": "20261211-1356",
+ "date": 1796993765003,
+ "empreinte": "9642a4cc84e2282ed56e7f87ff6085611997036305fd72a43ac07f0c3795eff0",
  "fichiers": {
   "Fours/Fours.html": {
    "sha256": "ee19576c84bd967cce83d91b24e93b1f3d718d6a2a4051bee710c01e9446efa1",
@@ -57,8 +57,8 @@
    "taille": 12786
   },
   "Pack-Tablettes/console/serveur.mjs": {
-   "sha256": "eb5f9fdf07a2e349fdd91791e4d67cf4364cb5aeb521e286e39bfcdba3dc7671",
-   "taille": 280192
+   "sha256": "8e7c3fa17d59b807f5420273c41693492497569ed8da681bc86afc6222a29de2",
+   "taille": 285597
   },
   "Pack-Tablettes/console/tele.html": {
    "sha256": "76f0f178a7c9463f9fdad6858284a87d77bb62580fe93f2b3d3070b60a1be8c4",
@@ -86,7 +86,7 @@
   }
  },
  "paquet": {
-  "taille": 1416663,
-  "sha256": "2efab5b75998b1bf0e4b263fddd9f2f9fa5f80458e0c4f850d399dfb3252a70e"
+  "taille": 1422219,
+  "sha256": "1a3d84868e4c3954183814e12ea80e84e5c063adfcafd3fd0585b31ef4a15baf"
  }
 }
