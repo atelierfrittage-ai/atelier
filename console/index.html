@@ -12,7 +12,6 @@
 <meta name="referrer" content="no-referrer">
 <title>Console de l’atelier</title>
 <!-- Icône de la fenêtre et de la barre des tâches (2026-11-10) : logo Lynk ; « ?v=lynk » oblige Edge à oublier l'ancien logo. -->
-<link rel="icon" type="image/png" href="logo.png?v=lynk">
 <style>
 /* Console en ligne du Pack Tablettes (lot 3, 2026-10-15) : LECTURE SEULE, d'après la maquette validée.
    Page publique : elle ne contient AUCUN secret (seulement l'adresse du script Google, ajoutée par construire-unique.mjs).
@@ -1624,7 +1623,8 @@ const PARTIES=[
   {id:'liaison',g:'direct',nom:'Cahier de liaison',ico:'liaison',parSecteur:1},
   {id:'ecrans',g:'direct',nom:'Écrans télé',ico:'ecran',pc:1},
   // Télés pilotées à distance (2026-11-10) : chaque Raspberry Pi, ce qu'il affiche. Droit = celui de « Écrans télé ».
-  {id:'teles',g:'direct',nom:'Télés',ico:'ecran',pc:1,droitDe:'ecrans'},
+  // 2026-12-11 : plus « pc » : sans la console du PC, la page passe par le script du serveur (teles-lire / teles-ecrire).
+  {id:'teles',g:'direct',nom:'Télés',ico:'ecran',droitDe:'ecrans'},
   {id:'tablettes',g:'direct',nom:'Tablettes & alertes',ico:'tablette'},
   // Tablette d'essai (2026-10-26) : le vrai pack des tablettes, données d'essai séparées ; ouverte à toute personne connectée.
   {id:'essai',g:'direct',nom:'Tablette d’essai',ico:'essai',lect:1,essai:1},
@@ -1645,7 +1645,7 @@ const PARTIES=[
   {id:'droits',g:'regl',nom:'Qui voit quoi (tablettes)',ico:'droits'},
   {id:'apparence',g:'regl',nom:'Apparence & administration',ico:'apparence',admin:1},
   {id:'version',g:'regl',nom:'Nouvelle version du pack',ico:'version',admin:1,pc:1},
-  {id:'liaisons',g:'regl',nom:'Liaisons Google & site',ico:'liaisons',admin:1,pc:1},
+  {id:'liaisons',g:'regl',nom:'Liaisons serveur & site',ico:'liaisons',admin:1,pc:1},
   {id:'aide',g:'regl',nom:'Mode d’emploi',ico:'aide',lect:1}
 ];
 const P=id=>PARTIES.find(p=>p.id===id);
@@ -1673,19 +1673,19 @@ function noterReponseGoogle(j,duree){
 }
 const TEXTES_GOOGLE={
   internet:['Pas d’internet','Cet appareil n’est plus relié à internet. Vérifiez le Wi-Fi ou le câble ; la console reprend toute seule au retour d’internet.'],
-  injoignable:['Google ne répond pas','Google ne répond pas pour le moment (délai dépassé ou connexion refusée). Réessayez dans quelques minutes ; si cela dure, prévenez le responsable d’atelier.'],
-  script:['Erreur du script Google','Google répond, mais le script de la Google Sheet renvoie une erreur (souvent : script pas à jour). Prévenez le responsable d’atelier.'],
-  occupe:['Google occupé','Google est très sollicité en ce moment ; cela passe en général tout seul en quelques secondes.'],
-  lent:['Google lent','Google répond, mais lentement.'],
-  ancien:['Pas de nouvelles récentes','La dernière réponse de Google date de plusieurs minutes.'],
-  ok:['Google OK','La liaison avec la Google Sheet fonctionne.']
+  injoignable:['Le serveur ne répond pas','Le serveur ne répond pas pour le moment (délai dépassé ou connexion refusée). Réessayez dans quelques minutes ; si cela dure, prévenez le responsable Lynk.'],
+  script:['Erreur du script du serveur','Le serveur répond, mais son script renvoie une erreur (souvent : script pas à jour). Prévenez le responsable Lynk.'],
+  occupe:['Serveur occupé','Le serveur est très sollicité en ce moment ; cela passe en général tout seul en quelques secondes.'],
+  lent:['Serveur lent','Le serveur répond, mais lentement.'],
+  ancien:['Pas de nouvelles récentes','La dernière réponse du serveur date de plusieurs minutes.'],
+  ok:['Serveur OK','La liaison avec le serveur fonctionne.']
 };
 function typeGoogle(){const g=S.google;if(g.erreur)return g.erreur.type;if(!g.ok)return '';if(Date.now()-g.ok>5*60000)return 'ancien';if(g.duree>8000)return 'lent';return 'ok'}
 function temoinGoogle(){
   const g=S.google,t=typeGoogle(),hm=x=>new Date(x).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
-  if(!t)return '<button class="sync" id="sync" data-act="google" type="button">'+svg('horloge')+' Google…</button>';
+  if(!t)return '<button class="sync" id="sync" data-act="google" type="button">'+svg('horloge')+' Serveur…</button>';
   const cls=t==='ok'?'ok':t==='lent'||t==='ancien'||t==='occupe'?'warn':'err';
-  const lib=t==='ok'?'Google OK · '+hm(g.ok):t==='lent'?'Google lent · '+hm(g.ok):t==='ancien'?'Dernière réponse il y a '+Math.round((Date.now()-g.ok)/60000)+' min':
+  const lib=t==='ok'?'Serveur OK · '+hm(g.ok):t==='lent'?'Serveur lent · '+hm(g.ok):t==='ancien'?'Dernière réponse il y a '+Math.round((Date.now()-g.ok)/60000)+' min':
     t==='script'?'Erreur du script : '+g.erreur.message.slice(0,40):TEXTES_GOOGLE[t][0];
   return '<button class="sync '+cls+'" id="sync" data-act="google" type="button" title="'+esc(lib)+' — touchez pour le détail" aria-label="'+esc(lib)+'">'+svg(cls==='ok'?'ok':'alerte')+' <span class="t">'+esc(lib)+'</span></button>';
 }
@@ -1699,22 +1699,22 @@ function majHautTop(){const t=document.querySelector('.top');if(t){const h=t.off
 addEventListener('resize',()=>majHautTop());
 function ouvrirPanneauGoogle(maj){
   let p=document.getElementById('panneauGoogle');
-  if(!p){if(maj)return;p=document.createElement('div');p.id='panneauGoogle';p.setAttribute('role','dialog');p.setAttribute('aria-label','Liaison avec Google');document.body.appendChild(p)}
+  if(!p){if(maj)return;p=document.createElement('div');p.id='panneauGoogle';p.setAttribute('role','dialog');p.setAttribute('aria-label','Liaison avec le serveur');document.body.appendChild(p)}
   const g=S.google,t=typeGoogle()||'ancien',x=TEXTES_GOOGLE[t];
   p.innerHTML='<h2>'+esc(x[0])+'</h2><p style="margin:0 0 8px">'+esc(x[1])+'</p>'+(g.erreur&&g.erreur.message?'<p style="margin:0 0 8px"><b>Message :</b> '+esc(g.erreur.message)+'</p>':'')+
-    '<p class="hint" style="margin:0 0 12px">'+(g.ok?'Dernière réponse de Google : '+esc(dateFr(g.ok)+' '+heureFr(g.ok)):'Pas encore de réponse de Google.')+'</p>'+
+    '<p class="hint" style="margin:0 0 12px">'+(g.ok?'Dernière réponse du serveur : '+esc(dateFr(g.ok)+' '+heureFr(g.ok)):'Pas encore de réponse du serveur.')+'</p>'+
     (CONSOLE_PC?'<p style="margin:0 0 12px"><a href="/que-faire-si" target="_blank" rel="noopener">Ouvrir la fiche « Que faire si… »</a></p>':'')+
     '<div class="row" style="justify-content:flex-end"><button class="btn" type="button" data-act="google-fermer">Fermer</button></div>';
 }
 // Appels au script Google : POST en text/plain (pas de demande préalable du navigateur), sans cookie.
 async function appel(op,extra){
-  if(!URL_SCRIPT)throw new Error('Adresse du script Google absente.');
+  if(!URL_SCRIPT)throw new Error('Adresse du serveur absente.');
   const corps={console:Object.assign({op:op},S.jeton&&op!=='connexion'?{jeton:S.jeton}:{},extra||{})};
   let r;const t0=Date.now();
   try{r=await fetch(URL_SCRIPT,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(corps),redirect:'follow',credentials:'omit',cache:'no-store'})}
-  catch(e){noterGoogle(navigator.onLine===false?'internet':'injoignable','connexion impossible');throw new Error('Pas de connexion avec Google. Vérifiez internet, puis réessayez.')}
+  catch(e){noterGoogle(navigator.onLine===false?'internet':'injoignable','connexion impossible');throw new Error('Pas de connexion avec le serveur. Vérifiez internet, puis réessayez.')}
   let j=null;try{j=await r.json()}catch(e){}
-  if(!j||typeof j.status!=='number'){noterGoogle('script','réponse illisible (HTTP '+r.status+')');throw new Error('Google ne répond pas correctement. Réessayez dans un instant.')}
+  if(!j||typeof j.status!=='number'){noterGoogle('script','réponse illisible (HTTP '+r.status+')');throw new Error('Le serveur ne répond pas correctement. Réessayez dans un instant.')}
   noterReponseGoogle(j,Date.now()-t0);
   // Session terminée (10 min sans activité, accès coupé, code changé…) : retour à l'écran de connexion.
   if(j.status===401&&op!=='connexion'){finSession((j.data&&j.data.error)||'Session terminée : reconnectez-vous.');throw new Error('session')}
@@ -1801,7 +1801,7 @@ const clone=o=>o==null?o:JSON.parse(JSON.stringify(o));
 // Relecture m5 : élément changé et pas encore confirmé → repère « ◐ pas encore enregistré » (_attente, jamais envoyé).
 const sansRepere=o=>JSON.stringify(o,(k,x)=>k==='_attente'||k==='modifiable'?undefined:x);
 function marquer(avant,l){const m={};(avant||[]).forEach(x=>{if(x&&x.id)m[x.id]=x});return l.map(x=>!x||(x.id&&m[x.id]&&sansRepere(m[x.id])===sansRepere(Object.assign({},m[x.id],x)))?x:Object.assign({},x,{_attente:true}))}
-const repere=o=>o&&o._attente?' <span class="tag attente" title="Envoi vers Google en cours">◐ pas encore enregistré</span>':'';
+const repere=o=>o&&o._attente?' <span class="tag attente" title="Envoi vers le serveur en cours">◐ pas encore enregistré</span>':'';
 const enAttente=()=>(ENVOI.actif?1:0)+ENVOI.file.length+(ENVOI.conflit?1:0);
 // Données à l'écran : la version confirmée + les enregistrements pas encore confirmés.
 function surcouche(cle,d){
@@ -1873,7 +1873,7 @@ async function pousserEnvoi(){
       // Réseau : la tâche reste en tête ; nouveaux essais après 2, 4, 8, 16 s, puis toutes les 30 s avec un bandeau.
       ENVOI.file.unshift(t);ENVOI.essais++;t.reseau=true;
       const att=ENVOI.essais<=4?1000*Math.pow(2,ENVOI.essais):30000;
-      if(ENVOI.essais>4)ENVOI.erreur={reseau:true,message:'Pas de connexion avec Google.'};
+      if(ENVOI.essais>4)ENVOI.erreur={reseau:true,message:'Pas de connexion avec le serveur.'};
       clearTimeout(ENVOI.minuterie);ENVOI.minuterie=setTimeout(()=>{ENVOI.minuterie=0;pousserEnvoi()},att);ENVOI.prochain=Date.now()+att;
       majEnvoi();return;
     }
@@ -1886,7 +1886,7 @@ async function pousserEnvoi(){
 function afficherAbsent(){
   let d=document.getElementById('absent');
   if(!d){d=document.createElement('div');d.id='absent';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.className='absent';document.body.appendChild(d)}
-  d.innerHTML='<div class="box"><h2>Vous êtes toujours là ?</h2><p>'+(enAttente()?enAttente()+' enregistrement(s) en attente d’envoi vers Google.':'')+(typeof FLUX!=='undefined'&&FLUX.fluxSale()?' Des modifications du flux de l’atelier ne sont pas encore enregistrées.':'')+'</p><p class="hint">Sans réponse dans 10 minutes, la console se déconnecte et ces enregistrements seront perdus.</p><button class="btn pri big" data-envoi="continuer">Continuer</button></div>';
+  d.innerHTML='<div class="box"><h2>Vous êtes toujours là ?</h2><p>'+(enAttente()?enAttente()+' enregistrement(s) en attente d’envoi vers le serveur.':'')+(typeof FLUX!=='undefined'&&FLUX.fluxSale()?' Des modifications du flux de l’atelier ne sont pas encore enregistrées.':'')+'</p><p class="hint">Sans réponse dans 10 minutes, la console se déconnecte et ces enregistrements seront perdus.</p><button class="btn pri big" data-envoi="continuer">Continuer</button></div>';
   const b=d.querySelector('button');if(b)b.focus();
 }
 function continuerPresence(){S.absent=0;S.dernierGeste=Date.now();const d=document.getElementById('absent');if(d)d.remove();if(ENVOI.pause==='absent')ENVOI.pause='';majEnvoi();pousserEnvoi()}
@@ -1922,7 +1922,7 @@ function vueBandeau(){
   const c=ENVOI.conflit,e=ENVOI.erreur,b=(a,t,cl)=>'<button class="btn'+(cl?' '+cl:'')+'" data-envoi="'+a+'">'+t+'</button>';
   // Envois bloqués derrière le conflit (console 2026-11-12, B6) : la file attend qu'il soit réglé ; on le dit.
   const nb=ENVOI.file.length;
-  if(c)return '<div class="msg err" role="alert">'+svg('alerte')+'<div><b>« '+esc(c.libelle)+' » : '+esc(c.message)+'</b><br>Votre modification est gardée. La version actuelle de Google vient d’être relue.'+
+  if(c)return '<div class="msg err" role="alert">'+svg('alerte')+'<div><b>« '+esc(c.libelle)+' » : '+esc(c.message)+'</b><br>Votre modification est gardée. La version actuelle du serveur vient d’être relue.'+
     (nb?'<br><b>'+nb+' autre'+(nb>1?'s modifications attendent':' modification attend')+' : réglez d’abord ce conflit (Réappliquer ou Abandonner), '+(nb>1?'elles partiront':'elle partira')+' ensuite.</b>':'')+'<div class="row" style="margin-top:8px">'+
     b('reappliquer','Réappliquer ma modification','pri')+b('abandonner','Abandonner ma modification')+(c.page&&c.page!==S.page?b('voir','Voir'):'')+'</div></div></div>';
   if(e&&e.reseau)return '<div class="msg warn" role="alert">'+svg('alerte')+'<div><b>'+esc(e.message)+'</b> '+enAttente()+' enregistrement(s) en attente : nouvel essai automatique toutes les 30 s.<div class="row" style="margin-top:8px">'+b('reessayer','Réessayer maintenant','pri')+'</div></div></div>';
@@ -2018,15 +2018,15 @@ function vLogin(){
     '<div class="row" style="gap:12px">'+marqueLynk('l')+'<div><div style="font-weight:800;font-size:15px;color:var(--accent-dark)">Lynk</div><div class="hint">Dent All Group</div></div></div>'+
     // Même titre que le menu (console 2026-11-12, B12) : « Console du bureau » sur le PC, « Console de l'atelier » en ligne.
     '<h1>'+(CONSOLE_PC?'Console du bureau':'Console de l’atelier')+'</h1><p class="sub">Entrez votre nom et votre code de la console (différent du code des tablettes).</p>'+
-    (URL_SCRIPT?'':'<div class="msg err">'+svg('alerte')+'<div><b>Console pas encore reliée à Google.</b><br>'+(CONSOLE_PC?'Console du PC : l’adresse de la Google Sheet n’est pas réglée. Ouvrez l’ancienne console (/ancienne) › Réglages.':/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?'Essai sur ce PC : ajoutez l’adresse de l’imitation de Google (?google=http://localhost:…). Le vrai Google n’est jamais utilisé pendant un essai.':'Prévenez le responsable d’atelier.')+'</div></div>')+
+    (URL_SCRIPT?'':'<div class="msg err">'+svg('alerte')+'<div><b>Console pas encore reliée au serveur.</b><br>'+(CONSOLE_PC?'Console du PC : l’adresse du serveur n’est pas réglée. Ouvrez l’ancienne console (/ancienne) › Réglages.':/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?'Essai sur ce PC : ajoutez l’adresse de l’imitation du serveur (?google=http://localhost:…). Le vrai serveur n’est jamais utilisé pendant un essai.':'Prévenez le responsable Lynk.')+'</div></div>')+
     (navigator.onLine===false?'<div class="msg err" role="alert">'+svg('alerte')+'<div><b>Pas de connexion internet.</b> La console a besoin d’internet : vérifiez le Wi-Fi ou le câble, elle reprend toute seule au retour.</div></div>':'')+
     (S.err?'<div class="msg err" role="alert">'+svg('alerte')+'<div><b>'+esc(S.err)+'</b></div></div>':'')+
     (S.info?'<div class="msg info" role="status">'+svg('horloge')+'<div>'+esc(S.info)+'</div></div>':'')+
     '<label class="lbl">Votre nom<input class="in" id="lNom" name="nom" autocomplete="off" autocapitalize="words" spellcheck="false" required value="'+esc(S.nomTape||'')+'"></label>'+
     '<label class="lbl">Code de la console<input class="in" id="lCode" name="code" type="password" autocomplete="off" required minlength="8"></label>'+
     '<button class="btn pri big" type="submit"'+(URL_SCRIPT&&!S.occupe?'':' disabled')+'>'+(S.occupe?'Connexion…':'Se connecter')+'</button>'+
-    '<p class="hint" style="margin:14px 0 0;text-align:center">Code oublié ou accès coupé : contactez le responsable d’atelier.</p>'+(CONSOLE_PC?'':'<div style="text-align:center">'+boutonInstaller()+'</div>')+
-    (CONSOLE_PC?'<p class="hint" style="margin:10px 0 0;text-align:center">Console du PC. Premier code administrateur : Google Sheet › menu Atelier › « Console : code de l’administrateur ». En secours : <a href="/ancienne">ancienne console</a>.</p><p class="hint" style="margin:6px 0 0;text-align:center">Sur ce PC, la session Windows reste la protection : verrouillez le PC quand vous le quittez.</p>':'')+
+    '<p class="hint" style="margin:14px 0 0;text-align:center">Code oublié ou accès coupé : contactez le responsable Lynk.</p>'+(CONSOLE_PC?'':'<div style="text-align:center">'+boutonInstaller()+'</div>')+
+    (CONSOLE_PC?'<p class="hint" style="margin:10px 0 0;text-align:center">Console du PC. Premier code administrateur : demandez-le au responsable Lynk. En secours : <a href="/ancienne">ancienne console</a>.</p><p class="hint" style="margin:6px 0 0;text-align:center">Sur ce PC, la session Windows reste la protection : verrouillez le PC quand vous le quittez.</p>':'')+
     '</form></div>';
 }
 async function seConnecter(nom,code){
@@ -2107,7 +2107,7 @@ setInterval(()=>{
   else if(S.absent){
     // Relecture I1 : 10 minutes de plus sans réponse → déconnexion ; les enregistrements non partis sont perdus.
     if(Date.now()-S.absent>=INACTIF_MS){const n=enAttente();ENVOI.file=[];ENVOI.conflit=null;ENVOI.erreur=null;ENVOI.pause='';S.absent=0;
-      seDeconnecter('Déconnecté après 20 minutes sans activité.'+(n?' '+n+' enregistrement(s) n’étai(en)t pas encore parti(s) vers Google : ils sont perdus, refaites-les.':'')+(typeof FLUX!=='undefined'&&FLUX.fluxSale()?' Les modifications du flux non enregistrées restent dans cet onglet pour la même personne.':''))}
+      seDeconnecter('Déconnecté après 20 minutes sans activité.'+(n?' '+n+' enregistrement(s) n’étai(en)t pas encore parti(s) vers le serveur : ils sont perdus, refaites-les.':'')+(typeof FLUX!=='undefined'&&FLUX.fluxSale()?' Les modifications du flux non enregistrées restent dans cet onglet pour la même personne.':''))}
     return;
   }
   else if(S.page==='lancements'&&document.visibilityState==='visible'&&!S.absent){S.dernierGeste=Date.now();
@@ -2818,7 +2818,7 @@ const D_ONGLETS={
   releve:[['atelier','L’atelier'],['releve','Faire la relève'],['historique','Historique'],['reglages','Réglages']],
   taches:[['saisie','Je coche mes tâches'],['board','Historique'],['reglages','Réglages']],
   fiches:[['aide','J’ai un problème'],['journal','Journal'],['reglages','Réglages']],
-  maintenance:[['faire','Je fais une maintenance'],['suivi','Suivi'],['calendrier','Calendrier'],['ecran','Écran télé'],['reglages','Réglages']],
+  maintenance:[['faire','Je fais une maintenance'],['suivi','Suivi'],['calendrier','Calendrier (réglable par les responsables)'],['ecran','Écran télé'],['reglages','Réglages (hors calendrier)']],
   procedures:[['consulter','Consulter'],['suivi','Suivi'],['reglages','Réglages']],
   lancements:[['atelier','À lancer · Machines'],['ecran','Écran atelier'],['historique','Historique']],
   plateaux:[['saisie','Saisie du jour'],['stock','Stock'],['personnes','Par personne'],['historique','Historique'],['reglages','Réglages']],
@@ -2868,7 +2868,7 @@ function vueDroitsEdition(r){
   h+='<section class="card" style="margin-bottom:16px">'+entete('Onglets dans les applications','onglets')+D_APPLIS.map(([id,n])=>'<h3 style="margin:12px 0 6px;font-size:15px">'+esc(nomApp(id,n))+'</h3>'+chips(D_ONGLETS[id],drListe(b,c,'onglets',id),'onglets',id)).join('')+'</section>';
   const cont=r.data.contenus||{};
   h+='<section class="card" style="margin-bottom:16px">'+entete('Tâches, fiches, maintenances et procédures','contenus')+'<p class="hint">Un élément ajouté plus tard est visible par défaut.</p>'+
-    D_CONTENUS.map(([app,n])=>{const l=(cont[app]||[]).filter(x=>c.type!=='s'||x.secteur===c.id);return '<h3 style="margin:12px 0 6px;font-size:15px">'+n+'</h3>'+(l.length?chips(l.map(x=>[x.id,x.nom+(c.type!=='s'&&(r.data.secteurs||[]).length>1?' ('+secNom(x.secteur)+')':'')]),drListe(b,c,'contenus',app),'contenus',app):'<p class="hint">Rien dans Google pour l’instant.</p>')}).join('')+'</section>';
+    D_CONTENUS.map(([app,n])=>{const l=(cont[app]||[]).filter(x=>c.type!=='s'||x.secteur===c.id);return '<h3 style="margin:12px 0 6px;font-size:15px">'+n+'</h3>'+(l.length?chips(l.map(x=>[x.id,x.nom+(c.type!=='s'&&(r.data.secteurs||[]).length>1?' ('+secNom(x.secteur)+')':'')]),drListe(b,c,'contenus',app),'contenus',app):'<p class="hint">Rien sur le serveur pour l’instant.</p>')}).join('')+'</section>';
   return h+'<div class="savebar" style="position:sticky;left:auto;right:auto;bottom:12px"><span class="st">'+(D.sale?'<b style="color:var(--warn)">• Modifications à envoyer.</b>':'Rien de modifié.')+' Les tablettes les reçoivent à leur prochain échange.</span><button class="btn" data-dr="annuler">Annuler</button><button class="btn pri" data-dr="enregistrer">Enregistrer et envoyer</button></div>';
 }
 async function actionDroits(b){
@@ -2991,7 +2991,7 @@ PAGES['c-releve']=async()=>{
   if(horsFrittage())return h+horsFrittage();
   if(!r.ok)return h+refus(r);
   const l=r.data.listes;
-  if(!l)return h+'<div class="card vide">Pas encore de relève sur Google.</div>';
+  if(!l)return h+'<div class="card vide">Pas encore de relève sur le serveur.</div>';
   const col=(t,v)=>'<section class="card"><h2>'+t+' <span class="tag">'+v.length+'</span></h2>'+(v.length?'<ul style="margin:0;padding-left:20px">'+v.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'<div class="vide">Vide</div>')+'</section>';
   return h+'<div class="secs">'+col('Équipes',l.teams)+col('Opérateurs',l.operators)+col('Machines',l.machines)+'</div>';
 };
@@ -3067,7 +3067,7 @@ function reperesScans(l){
 function vueJournalScans(st,mod){
   const f=S.ljs=S.ljs||{m:'',refus:false,n:100};
   let h='<section class="card ljs" style="margin-top:16px"><h2>Journal des scans';
-  if(!Array.isArray(st.scans))return h+'</h2><p class="hint" style="margin:0">Le journal des scans s’affichera quand le nouveau script Google sera en ligne.</p></section>';
+  if(!Array.isArray(st.scans))return h+'</h2><p class="hint" style="margin:0">Le journal des scans s’affichera quand le nouveau script du serveur sera en ligne.</p></section>';
   const tout=st.scans.slice().sort((a,b)=>a.at-b.at),rep=reperesScans(tout);
   if(mod&&tout.length)h+='<span class="grow"></span>'+(S.viderScans?'<button class="btn dan plein" data-lan="vider-scans-ok">Oui, vider le journal</button><button class="btn" data-lan="vider-scans-non">Annuler</button>':'<button class="btn dan" data-lan="vider-scans">Vider le journal</button>');
   h+='</h2><p class="hint" style="margin:0">Chaque étiquette scannée sur une tablette, faite ou refusée (500 dernières, 30 jours au plus). Le plus récent en haut.</p>';
@@ -3086,7 +3086,7 @@ function vueJournalScans(st,mod){
         '<td>'+(x.ok?nomE(x.avant)+' → '+nomE(x.apres):nomE(x.avant)+' (inchangé)')+
           (r.recul?'<br><span class="ljs-rep">↩ Retour en arrière</span>':'')+(r.proche?'<br><span class="ljs-rep proche">⚠ '+r.proche.s+' s après un scan de '+esc(r.proche.m)+' : mauvaise étiquette ?</span>':'')+'</td>'+
         '<td>'+esc(x.par||'—')+'</td><td>'+esc(x.nomTablette||x.tablette||'—')+(x.nomTablette&&x.tablette?'<br><small class="hint">'+esc(x.tablette)+'</small>':'')+'</td>'+
-        '<td><span class="ljs-res '+(x.ok?'ok">✓ Fait':'non">✕ Refusé'+(x.refusPar==='tablette'?' (tablette)':' (Google)'))+'</span>'+(x.ok?'':'<span class="ljs-raison">'+esc(x.raison||'')+'</span>')+'</td></tr>'}).join('')+'</tbody></table></div>'+
+        '<td><span class="ljs-res '+(x.ok?'ok">✓ Fait':'non">✕ Refusé'+(x.refusPar==='tablette'?' (tablette)':' (serveur)'))+'</span>'+(x.ok?'':'<span class="ljs-raison">'+esc(x.raison||'')+'</span>')+'</td></tr>'}).join('')+'</tbody></table></div>'+
     (l.length>f.n?'<div class="row" style="margin-top:10px"><span class="hint">'+(l.length-f.n)+' plus ancien'+(l.length-f.n>1?'s':'')+' non affiché'+(l.length-f.n>1?'s':'')+'.</span><button class="btn" data-lan="scans-plus">Afficher plus</button></div>':'');
   return h+'</section>';
 }
@@ -3154,7 +3154,7 @@ const Surveillance=(()=>{
   // Ce que dit la santé, ligne par ligne, pour les deux consoles : [{titre, niv ('ok' | 'att' | 'err' | 'info'), txt}].
   function santeLignes(sa,o){
     o=o||{};const S=Object.assign({},SURV_SEUILS,o.seuils||{}),now=o.maintenant||Date.now();
-    if(sa===null)return [{titre:'Santé',niv:'info',txt:'script Google à mettre en ligne (il ne range pas encore la santé des Raspberry)'}];
+    if(sa===null)return [{titre:'Santé',niv:'info',txt:'script du serveur à mettre en ligne (il ne range pas encore la santé des Raspberry)'}];
     if(!sa||sa.vide)return [{titre:'Santé',niv:'info',txt:'pas encore remontée par la télé (programme de la télé pas encore mis à jour, ou télé en mode serveur)'}];
     const l=[],add=(titre,niv,txt)=>l.push({titre,niv,txt});
     if(sa.throttled==null)add('Alimentation','info','inconnue (mesure impossible sur ce Raspberry)');
@@ -3381,7 +3381,7 @@ PAGES.tablettes=async()=>{
   // Sur le PC : réglages des mises à jour (administrateur) et alertes ignorées sur ce PC.
   let site=null,ign={},avis='',etatPC=null;
   if(CONSOLE_PC){
-    if(pe){const o=await pe;if(o.x){if(o.x.message==='session')throw o.x;avis=o.x.message}else{etatPC=o.e;site=o.e.site||null;if(o.e.erreur)avis='GitHub : '+o.e.erreur}}
+    if(pe){const o=await pe;if(o.x){if(o.x.message==='session')throw o.x;avis=o.x.message}else{etatPC=o.e;site=o.e.site||null;if(o.e.erreur)avis='Publication en ligne : '+o.e.erreur}}
     const oi=await pi;if(oi.x){if(oi.x.message==='session')throw oi.x}else ign=oi.i||{};
   }
   if(S.msgTab)h+='<div class="msg '+S.msgTab[0]+'" role="status">'+svg(S.msgTab[0]==='ok'?'ok':'alerte')+'<div>'+S.msgTab[1]+'</div></div>';
@@ -3395,11 +3395,11 @@ PAGES.tablettes=async()=>{
       (regCanal?'<td><select class="in" data-canal="'+esc(t.id)+'" aria-label="Mises à jour de '+esc(t.nom||t.id)+'">'+[['normale','Normale'],['test','Tablette test'],['bloquee','Bloquée']].map(([k,n])=>'<option value="'+k+'"'+(canal(t)===k?' selected':'')+'>'+n+'</option>').join('')+'</select></td>':'')+
       (mod?'<td style="text-align:right;white-space:nowrap">'+(S.suppr===t.id?'<button class="btn dan plein" data-tab="suppr-ok">Oui, retirer</button><button class="btn" data-tab="suppr-non">Non</button>':'<button class="btn dan" data-tab="suppr" data-id="'+esc(t.id)+'">Retirer</button>')+'</td>':'')+'</tr>').join('')+'</tbody></table>'
     :'<div class="vide">Aucune tablette dans vos zones.</div>')+
-    (mod?'<p class="hint" style="margin:10px 0 0">« Retirer » enlève l’appareil de la liste (onglet Tablettes de la Google Sheet) ; s’il se reconnecte, il réapparaît.'+(regCanal?' Son réglage de mises à jour est aussi remis à « Normale ».':'')+'</p>':'')+
-    (CONSOLE_PC&&S.moi.admin&&!regCanal?'<p class="hint">Mises à jour normale / test / bloquée : publiez d’abord une version (« Nouvelle version du pack ») et réglez GitHub.</p>':'')+
+    (mod?'<p class="hint" style="margin:10px 0 0">« Retirer » enlève l’appareil de la liste (onglet Tablettes de la base de l’atelier) ; s’il se reconnecte, il réapparaît.'+(regCanal?' Son réglage de mises à jour est aussi remis à « Normale ».':'')+'</p>':'')+
+    (CONSOLE_PC&&S.moi.admin&&!regCanal?'<p class="hint">Mises à jour normale / test / bloquée : publiez d’abord une version (« Nouvelle version du pack ») et réglez la publication en ligne.</p>':'')+
     (!CONSOLE_PC&&S.moi.admin?'<p class="hint">Mises à jour normale / test / bloquée : sur le PC de l’atelier (console du PC).</p>':'')+'</section>';
-  return h+tabInstaller(etatPC,!CONSOLE_PC?'Elle est lue dans les réglages du site internet du pack (GitHub), rangés sur le PC du bureau : ouvrez cette page dans la console du PC (logiciel Lynk).'
-    :!S.moi.admin?'Elle est lue dans les réglages du site internet du pack (GitHub) du PC : seul un administrateur la voit ici. Demandez-lui la fiche imprimée.'
+  return h+tabInstaller(etatPC,!CONSOLE_PC?'Elle est lue dans les réglages du site internet du pack, rangés sur le PC du bureau : ouvrez cette page dans la console du PC (logiciel Lynk).'
+    :!S.moi.admin?'Elle est lue dans les réglages du site internet du pack, sur le PC : seul un administrateur la voit ici. Demandez-lui la fiche imprimée.'
     :!etatPC?'Le PC n’a pas pu lire l’état du site internet du pack'+(avis?' : '+avis:'.'):'');
 };
 // --- Installer une nouvelle tablette (2026-11-12, demande : le QR code n'existait que dans l'ancienne console) ---------
@@ -3410,15 +3410,15 @@ function tabInstaller(e,pourquoi){
   let h='<section class="card" id="qrInstall" style="margin-top:16px"><h2>'+svg('qr')+' Installer une nouvelle tablette</h2>';
   const url=e&&e.url,g=e&&e.reglages&&e.reglages.github;
   if(!url){
-    if(!pourquoi)pourquoi=g&&!(g.jeton&&g.depot)?'Le site internet du pack n’est pas encore créé (compte GitHub) : suivez le guide de l’ancienne console, onglet Réglages.'
+    if(!pourquoi)pourquoi=g&&!(g.jeton&&g.depot)?'Le site internet du pack n’est pas encore créé (compte de publication) : suivez le guide de l’ancienne console, onglet Réglages.'
       // Message déjà terminé par un point (console 2026-11-12, B9 : « Réglages.. ») : pas de second point.
-      :e&&e.erreur?'GitHub ne répond pas : '+String(e.erreur).replace(/[.\s]+$/,'')+'. Réessayez dans un moment.':'Le site internet du pack n’a pas encore de version publiée : publiez-en une (« Nouvelle version du pack »).';
+      :e&&e.erreur?'La publication en ligne ne répond pas : '+String(e.erreur).replace(/[.\s]+$/,'')+'. Réessayez dans un moment.':'Le site internet du pack n’a pas encore de version publiée : publiez-en une (« Nouvelle version du pack »).';
     return h+'<div class="msg info" style="margin:0">'+svg('aide')+'<div><b>Adresse du pack inconnue ici.</b> '+esc(pourquoi)+'</div></div></section>';
   }
   const q=qrSvg(url);
   h+='<div class="inst-g">'+instContenu(url,q,e)+'</div>'+
     '<div class="row" style="margin-top:12px"><button class="btn pri" data-tab="inst-imprimer">'+svg('imprim')+'Imprimer</button>'+
-    '<span class="hint">Une page A4 à poser près des tablettes neuves (ni code d’accès ni code Google dessus).</span></div></section>';
+    '<span class="hint">Une page A4 à poser près des tablettes neuves (aucun code dessus).</span></div></section>';
   return h;
 }
 // QR + adresse + les 4 étapes (mêmes que l'ancienne console) : à l'écran et sur la page imprimée.
@@ -3427,7 +3427,7 @@ function instContenu(url,q,e){
   return '<div class="inst-qr">'+(q||'<p class="hint" style="margin:0">Code QR indisponible (bibliothèque absente de cette console) : tapez l’adresse sur la tablette.</p>')+'</div>'+
     '<div class="inst-tx"><p style="margin-top:0">Adresse du pack :<br><a href="'+esc(url)+'" target="_blank" rel="noopener"><b>'+esc(url)+'</b></a></p>'+
     '<ol class="inst-et"><li>Sur la tablette, ouvrez Chrome et scannez ce code (ou tapez l’adresse).</li><li>Menu ⋮ › <b>Ajouter à l’écran d’accueil</b> (ou « Installer l’application »).</li>'+
-    '<li>Ouvrez le pack par la nouvelle icône, tapez le <b>code d’accès de l’atelier</b> ('+(code?'il est dans la Google Sheet, menu Atelier ; jamais affiché ici':'pas encore réglé')+').</li>'+
+    '<li>Ouvrez le pack par la nouvelle icône, tapez le <b>code d’accès de l’atelier</b> ('+(code?'demandez-le au responsable Lynk ; jamais affiché ici':'pas encore réglé')+').</li>'+
     '<li>L’administrateur se connecte et choisit la zone de la tablette.</li></ol>'+
     '<p class="hint" style="margin-bottom:0">Ensuite, chaque nouvelle version publiée s’installe toute seule sur la tablette, à l’écran « Qui êtes-vous ? ».</p></div>';
 }
@@ -3890,7 +3890,7 @@ PAGES.acces=async()=>{
     '<table class="perm"><thead><tr><th>Partie de la console</th><th>Droit</th></tr></thead><tbody>'+
     GROUPES.filter(([g])=>g!=='flux').map(([g,t])=>'<tr class="grp"><td colspan="2">'+t+'</td></tr>'+PARTIES.filter(p=>p.g===g).map(p=>{
       const sp=parties.find(x=>x.id===p.id)||{},v=b.parties[p.id]||'';
-      const cell=p.droitDe?'<span class="hint">Même droit que « '+esc(P(p.droitDe).nom)+' »</span>':p.essai?'<span class="hint" style="white-space:normal" title="Données d’essai seulement, rien n’est enregistré. Un réglage par manager viendra avec une prochaine version du script Google.">✓ Ouverte à tous les managers (lecture, données d’essai)</span>':p.parSecteur?'<span class="hint">Par secteur : carte « Cahier de liaison » plus bas</span>':p.admin||sp.admin?'<span class="lock">'+svg('cadenas')+'Administrateur seulement</span>':
+      const cell=p.droitDe?'<span class="hint">Même droit que « '+esc(P(p.droitDe).nom)+' »</span>':p.essai?'<span class="hint" style="white-space:normal" title="Données d’essai seulement, rien n’est enregistré. Un réglage par manager viendra avec une prochaine version du script du serveur.">✓ Ouverte à tous les managers (lecture, données d’essai)</span>':p.parSecteur?'<span class="hint">Par secteur : carte « Cahier de liaison » plus bas</span>':p.admin||sp.admin?'<span class="lock">'+svg('cadenas')+'Administrateur seulement</span>':
         '<div class="tri" role="radiogroup" aria-label="'+esc(p.nom)+'">'+[['','v0','masque','Masqué'],['lecture','v1','oeil','Lecture'],['modif','v2','crayon','Modification']].map(([k,cl,ic,l])=>
         '<button class="'+cl+'" role="radio" data-acc="droit" data-p="'+p.id+'" data-v="'+k+'" aria-checked="'+(v===k)+'" aria-pressed="'+(v===k)+'"'+(k==='modif'&&(p.lect||sp.lect)?' disabled title="Cette partie se consulte seulement"':'')+'>'+svg(ic)+l+'</button>').join('')+'</div>';
       return '<tr><td><span class="nm">'+pastille(p.ico,'s')+p.nom+'</span></td><td>'+cell+'</td></tr>'}).join('')).join('')+'</tbody></table>'+
@@ -3907,7 +3907,7 @@ PAGES.acces=async()=>{
     h+='<section class="card"><h2>'+svg('horloge')+'Dernières connexions et actions</h2>'+(jl.length?'<table><thead><tr><th>Quand</th><th>Quoi</th><th>Résultat</th></tr></thead><tbody>'+
       jl.map(x=>'<tr><td style="white-space:nowrap">'+esc(x.date)+'</td><td>'+esc(x.operation)+(x.secteur?' <span class="tag">'+esc(secNom(x.secteur))+'</span>':'')+'</td><td>'+(/^(refus|bloqu)/.test(x.resultat)?'<span class="tag err">✕</span> ':'')+esc(x.resultat)+'</td></tr>').join('')+'</tbody></table>'
       :'<p class="hint" style="margin:0">'+(jr.ok?'Rien dans le journal pour cette personne.':'Journal illisible pour le moment.')+'</p>')+
-      '<p class="hint" style="margin:6px 0 0">Le journal complet est dans la Google Sheet, onglet « Console — journal ».</p></section>'}
+      '<p class="hint" style="margin:6px 0 0">Le journal complet est dans la base de l’atelier, onglet « Console — journal ».</p></section>'}
   // Couper l'accès tout de suite (avec confirmation).
   if(c&&!soi)h+='<section class="card" style="border-color:#f0c2c4"><div class="row"><div style="flex:1;min-width:260px"><b>Couper l’accès tout de suite</b><div class="hint">La personne est déconnectée à sa prochaine action, sur tous ses appareils. Rien n’est effacé.</div></div>'+
     (!c.actif?'<span class="tag err">✕ Accès coupé</span>':a.couper?'<button class="btn dan plein" data-acc="couper-ok">'+svg('cadenas')+'Oui, couper l’accès de '+esc(nom)+'</button><button class="btn" data-acc="couper-non">Annuler</button>':'<button class="btn dan" data-acc="couper">'+svg('cadenas')+'Couper l’accès</button>')+'</div></section>';
@@ -3984,7 +3984,7 @@ async function actionAcces(b){
 // Lot 4 (2026-10-15) : MODIFICATIONS depuis la console en ligne. Les boutons n'apparaissent qu'avec le niveau
 // « Modification » de la partie ; le script Google vérifie de toute façon chaque écriture (partie, secteur, version).
 // Brouillon en mémoire seulement (jamais dans le navigateur) ; rien de secret dedans.
-const EDITABLES={apparence:1,acces:1,'c-maint':1,'c-fiches':1,'c-proc':1,'c-taches':1,lancements:1,calendrier:1,parc:1,personnes:1,'c-message':1,droits:1,tablettes:1,'c-rd':1,fours:1,liaison:1};
+const EDITABLES={apparence:1,acces:1,'c-maint':1,'c-fiches':1,'c-proc':1,'c-taches':1,lancements:1,calendrier:1,parc:1,personnes:1,'c-message':1,droits:1,tablettes:1,'c-rd':1,fours:1,liaison:1,teles:1}; // teles : 2026-12-11 (réglable aussi en ligne)
 const peutModif=id=>droit(id)==='modif'&&!!EDITABLES[id];
 // Identifiant tiré au hasard (crypto) : photos, fichiers des lancements, nouveaux éléments.
 function alea(n){const a=new Uint8Array(n);crypto.getRandomValues(a);return [...a].map(x=>'abcdefghijklmnopqrstuvwxyz0123456789'[x%36]).join('')}
@@ -4161,7 +4161,7 @@ async function envoyerLancements(actions,msgOk){
         else if(a.type==='etat'&&a.etat==='libre'){st.machines=Object.assign({},st.machines);st.machines[a.machine]={etat:'libre',fichier:null,_attente:true}}});
       return d},
     apres:(j,base)=>Object.assign(base,{rev:j.data.rev,state:j.data.state}),
-    refus:j=>{const r=Object.values(j.data.refus||{});if(r.length){ENVOI.erreur={t:{libelle:'Lancements',page:'lancements'},message:'refusé par Google : '+r.join(' ; '),refus:true};S.msgLanc=['err','<b>Pas fait :</b> '+esc(r.join(' ; '))]}}});
+    refus:j=>{const r=Object.values(j.data.refus||{});if(r.length){ENVOI.erreur={t:{libelle:'Lancements',page:'lancements'},message:'refusé : '+r.join(' ; '),refus:true};S.msgLanc=['err','<b>Pas fait :</b> '+esc(r.join(' ; '))]}}});
   S.msgLanc=null;
   return chargerPage();
 }
@@ -4202,7 +4202,7 @@ async function actionLancements(b){
   if(act==='vider-scans-ok'){S.viderScans=false;return envoyerLancements([{type:'vider-scans',avant:Date.now()}],'Journal des scans vidé.')}
 }
 // « ↻ Envoi… » (2026-10-21) : ajout pas encore enregistré chez Google (plus le symbole ◐, réservé à « En préparation »).
-const repereLanc=o=>o&&o._attente?' <span class="tag attente" title="Envoi vers Google en cours">↻ Envoi…</span>':'';
+const repereLanc=o=>o&&o._attente?' <span class="tag attente" title="Envoi vers le serveur en cours">↻ Envoi…</span>':'';
 // hs : machine hors service — pas d'ajout, seulement retirer / reprendre ses fichiers.
 function vueLancEdition(n,f,hs){
   return (hs?'':'<div class="row" style="margin-top:10px"><input class="in" data-lan-num placeholder="N° de fichier (plusieurs : séparés par des virgules)" style="flex:2;min-width:160px"><input class="in" data-lan-note placeholder="Note (facultatif)" style="flex:1;min-width:110px"><button class="btn pri" data-lan="ajouter" data-m="'+esc(n)+'">'+svg('plus')+'Ajouter</button></div>')+
@@ -4291,7 +4291,7 @@ PAGES.version=async()=>{
   let e;try{e=await apiPC('/api/etat')}catch(x){return h+'<div class="msg err">'+svg('alerte')+'<div><b>'+esc(x.message)+'</b></div></div>'}
   const s=e.site||{},loc=e.local,plusRecente=!!(e.enLigne&&e.enLigne.sources&&e.sources&&e.enLigne.sources>e.sources+5000),c=S.confirmPC;
   h+=msgPC();
-  if(e.erreur)h+='<div class="msg warn">'+svg('alerte')+'<div><b>GitHub : '+esc(e.erreur)+'</b><br>Réglez le compte, le dépôt et le jeton dans « Liaisons Google & site ».</div></div>';
+  if(e.erreur)h+='<div class="msg warn">'+svg('alerte')+'<div><b>Publication en ligne : '+esc(e.erreur)+'</b><br>Réglez le compte, le dépôt et le jeton dans « Liaisons serveur & site ».</div></div>';
   if(plusRecente)h+='<div class="msg err">'+svg('alerte')+'<div><b>La version en ligne contient des applications plus récentes que celles de ce PC.</b> Publier d’ici remettrait d’anciennes applications sur les tablettes.</div></div>';
   const btn=(k,t,cls)=>c===k?'<button class="btn dan plein" data-pc="'+k+'-ok">Oui : '+t+'</button><button class="btn" data-pc="non">Annuler</button>':'<button class="btn '+(cls||'')+'" data-pc="'+k+'">'+t+'</button>';
   h+='<div class="kpis"><div class="kpi k-acc"><small>Version diffusée</small><b>'+esc(s.id?(s.num?'n° '+s.num:s.id):'—')+'</b><span>'+esc(s.id||'pas encore publiée')+'</span></div>'+
@@ -4307,23 +4307,23 @@ PAGES.version=async()=>{
 };
 // Liaisons : Google Sheet (adresse et code) et GitHub (compte, dépôt, branche, jeton). Codes jamais réaffichés.
 PAGES.liaisons=async()=>{
-  let h=enTete('liaisons','La Google Sheet de l’atelier et le site internet du pack (GitHub).');
+  let h=enTete('liaisons','Le serveur de l’atelier et le site internet du pack.');
   if(!CONSOLE_PC)return h+'<div class="msg info">'+svg('aide')+'<div>Cette partie se fait sur le PC de l’atelier (console du PC).</div></div>';
   let e;try{e=await apiPC('/api/etat')}catch(x){return h+'<div class="msg err">'+svg('alerte')+'<div><b>'+esc(x.message)+'</b></div></div>'}
   const g=(e.reglages||{}).github||{},go=(e.reglages||{}).google||{};
   h+=msgPC();
-  h+='<section class="card"><h2>Google Sheet</h2><div class="form"><label class="lbl">Adresse du script<input class="in" id="pcGoU" value="'+esc(go.url||'')+'" autocomplete="off"></label>'+
-    '<label class="lbl">Code d’accès de la Google Sheet '+(go.code?'<span class="tag ok">✓ défini</span>':'<span class="tag warn">pas défini</span>')+'<input class="in" type="password" id="pcGoC" placeholder="vide = inchangé" autocomplete="new-password"></label></div>'+
-    '<p class="hint">Après un changement d’adresse, rechargez cette page : la console se reconnecte à la nouvelle Google Sheet.</p></section>'+
+  h+='<section class="card"><h2>Serveur de l’atelier</h2><div class="form"><label class="lbl">Adresse du script<input class="in" id="pcGoU" value="'+esc(go.url||'')+'" autocomplete="off"></label>'+
+    '<label class="lbl">Code des tablettes '+(go.code?'<span class="tag ok">✓ défini</span>':'<span class="tag warn">pas défini</span>')+'<input class="in" type="password" id="pcGoC" placeholder="vide = inchangé" autocomplete="new-password"></label></div>'+
+    '<p class="hint">Après un changement d’adresse, rechargez cette page : la console se reconnecte au nouveau serveur.</p></section>'+
     // Dossier du projet (2026-10-17) : sources et outil de mise à jour du script Google (partie « Script Google »).
     '<section class="card" style="margin-top:16px"><h2>Dossier du projet</h2><div class="form"><label class="lbl">Dossier qui contient Atelier\\Google-Sheet (par exemple G:\\ERIC\\ChatGPT)<input class="in" id="pcProjet" value="'+esc(((e.reglages||{}).projet||{}).reglage||'')+'" autocomplete="off"></label></div>'+
-    '<p class="hint">'+(((e.reglages||{}).projet||{}).trouve?'Trouvé : '+esc(e.reglages.projet.trouve):'<b style="color:var(--warn)">Dossier du projet introuvable sur ce PC</b> : la partie « Script Google » ne peut pas fonctionner.')+'</p></section>';
-  h+='<section class="card" style="margin-top:16px"><h2>Site internet (GitHub)</h2><div class="form"><label class="lbl">Nom du compte<input class="in" id="pcGhP" value="'+esc(g.proprietaire||'')+'" autocomplete="off"></label>'+
+    '<p class="hint">'+(((e.reglages||{}).projet||{}).trouve?'Trouvé : '+esc(e.reglages.projet.trouve):'<b style="color:var(--warn)">Dossier du projet introuvable sur ce PC</b> : la partie « Script du serveur » ne peut pas fonctionner.')+'</p></section>';
+  h+='<section class="card" style="margin-top:16px"><h2>Site internet (publication en ligne)</h2><div class="form"><label class="lbl">Nom du compte<input class="in" id="pcGhP" value="'+esc(g.proprietaire||'')+'" autocomplete="off"></label>'+
     '<label class="lbl">Dépôt<input class="in" id="pcGhD" value="'+esc(g.depot||'')+'" autocomplete="off"></label><label class="lbl">Branche<input class="in" id="pcGhB" value="'+esc(g.branche||'main')+'" autocomplete="off"></label>'+
      // Serveur Lynk (2026-12-04) : adresse de l'API de publication ; vide = GitHub. Jour J : https://lynk.dentallgroup.eu/depot
-     '<label class="lbl">Adresse de publication<input class="in" id="pcGhA" value="'+esc(g.api||'')+'" placeholder="vide = GitHub · serveur Lynk : https://lynk.dentallgroup.eu/depot" autocomplete="off"></label>'+
+     '<label class="lbl">Adresse de publication<input class="in" id="pcGhA" value="'+esc(g.api||'')+'" placeholder="vide = adresse par défaut · serveur Lynk : https://lynk.dentallgroup.eu/depot" autocomplete="off"></label>'+
     '<label class="lbl">Jeton '+(g.jeton?'<span class="tag ok">✓ défini</span>':'<span class="tag warn">pas défini</span>')+'<input class="in" type="password" id="pcGhJ" placeholder="vide = inchangé" autocomplete="new-password"></label></div>'+
-    '<div class="row" style="margin-top:12px"><button class="btn pri" data-pc="reglages">Enregistrer les liaisons</button><button class="btn" data-pc="tester">Tester GitHub</button>'+(g.jeton?(S.confirmPC==='oubli'?'<button class="btn dan plein" data-pc="oubli-ok">Oui, effacer le jeton</button><button class="btn" data-pc="non">Annuler</button>':'<button class="btn dan" data-pc="oubli">Effacer le jeton</button>'):'')+'</div></section>';
+    '<div class="row" style="margin-top:12px"><button class="btn pri" data-pc="reglages">Enregistrer les liaisons</button><button class="btn" data-pc="tester">Tester la publication</button>'+(g.jeton?(S.confirmPC==='oubli'?'<button class="btn dan plein" data-pc="oubli-ok">Oui, effacer le jeton</button><button class="btn" data-pc="non">Annuler</button>':'<button class="btn dan" data-pc="oubli">Effacer le jeton</button>'):'')+'</div></section>';
   return h;
 };
 
@@ -4732,7 +4732,7 @@ PAGES.fours=async()=>{
   let h=enTete('fours','Minuteurs des fours du frittage : en direct, historique, réglages du responsable, étiquettes des plateaux.');
   if(filtreSecteur()&&S.secteur!=='frittage')return h+horsFrittage();
   if(!FoursCommun)return h+'<div class="msg err">'+svg('alerte')+'<div><b>Code des fours absent de cette console</b> (Fours\\Fours.html) : la console est à reconstruire.</div></div>';
-  if(!foScript())return h+'<div class="msg warn">'+svg('alerte')+'<div><b>Le script Google des fours n’est pas encore en ligne.</b> Il sera mis en ligne par le responsable du pack (Script-Google-fours.txt).</div></div>';
+  if(!foScript())return h+'<div class="msg warn">'+svg('alerte')+'<div><b>Le script du serveur pour les fours n’est pas encore en ligne.</b> Il sera mis en ligne par le responsable du pack (Script-Google-fours.txt).</div></div>';
   let d;
   try{d=await foLire(false)}catch(e){if(e.message==='session')throw e;return h+'<div class="msg err">'+svg('alerte')+'<div><b>'+esc(e.message)+'</b></div></div>'}
   const mod=peutModif('fours'),O=FO.onglet;
@@ -5068,7 +5068,7 @@ async function stxVueLancements(){
   if(!secs.includes('frittage'))return '<section class="card"><p class="vide">'+(vis.includes('frittage')?'Les Lancements ne servent qu’au <b>frittage</b> pour l’instant. Choisissez « Frittage » ou « Tous mes secteurs ».':'Les Lancements ne servent qu’au <b>frittage</b>, et vous n’avez pas accès à ce secteur. Demandez au responsable si vous en avez besoin.')+'</p></section>';
   const P=stxPeriode('d',STX.per);
   const r=await lire('stats-lire',{quoi:'lancements',secteur:'frittage',avant:P.avantDu,du:P.du,au:P.au});
-  if(stxAncien(r))return stxMsg('warn','<b>Le nouveau script Google n’est pas encore en ligne.</b> Les statistiques arriveront quand le responsable du pack l’aura mis en ligne.');
+  if(stxAncien(r))return stxMsg('warn','<b>Le nouveau script du serveur n’est pas encore en ligne.</b> Les statistiques arriveront quand le responsable du pack l’aura mis en ligne.');
   if(!r.ok)return refus(r);
   return stxLancements(r.data,P,secs.length>1);
 }
@@ -5120,7 +5120,7 @@ function stxLancements(d,P,autresSecteurs){
   const lR=(d.motifs||[]).map(x=>({nom:x[1],v:{n:x[2]}})),nRef=lR.reduce((t,x)=>t+x.v.n,0);
   h+='<div class="stx-g2">'+stxCarte('Durée de production, par machine','Temps moyen « En fonctionnement », du lancement à la fin de production (remises libres par le bureau non comptées).',
       stxHb(parM.filter(x=>x.fct!=null).map(x=>({nom:x.nom,v:{fct:Math.round(x.fct)}})),SF,{fmt:stxDuree})+stxTableau(['Machine','En fonctionnement (moyenne)'],parM.map(x=>[x.nom,dm(x.fct)])))+
-    stxCarte('Scans refusés, par motif','Pourquoi un scan d’étiquette a été refusé (par la tablette ou par Google). Motifs regroupés. Ces scans restent comptés ici même si le journal des scans a été vidé.',
+    stxCarte('Scans refusés, par motif','Pourquoi un scan d’étiquette a été refusé (par la tablette ou par le serveur). Motifs regroupés. Ces scans restent comptés ici même si le journal des scans a été vidé.',
       stxHb(lR,[{k:'n',lib:'Scans refusés',c:'--s-err',sym:'✕'}],{long:true,total:(x,T)=>stxNb(T)+' <small>('+stxPct(T,nRef)+' %)</small>'})+stxTableau(['Motif','Nombre'],lR.map(x=>[x.nom,stxNb(x.v.n)])))+'</div>';
   // Par opérateur (décision du 24/11 : oui) — « Douchette » = scan fait sans se connecter.
   const ops=(d.operateurs||[]).map(x=>[x[0]==='Douchette'?'Douchette (sans nom)':x[0],x[1],x[2],x[3],x[4]]).sort((a,b)=>(b[1]+b[2]+b[3])-(a[1]+a[2]+a[3]));
@@ -5145,7 +5145,7 @@ async function stxVueMaintenance(){
   if(typeof CalMaint==='undefined')return stxMsg('err','<b>Moteur du calendrier absent de cette console</b> : la console est à reconstruire.');
   const P=stxPeriode('w',STX.per);
   const rs=await Promise.all(secs.map(s=>lire('stats-lire',{quoi:'maintenance',secteur:s})));
-  if(rs.some(stxAncien))return stxMsg('warn','<b>Le nouveau script Google n’est pas encore en ligne.</b> Les statistiques arriveront quand le responsable du pack l’aura mis en ligne.');
+  if(rs.some(stxAncien))return stxMsg('warn','<b>Le nouveau script du serveur n’est pas encore en ligne.</b> Les statistiques arriveront quand le responsable du pack l’aura mis en ligne.');
   const ok=[],refuses=[];rs.forEach((r,i)=>(r.ok?ok:refuses).push({sec:secs[i],r}));
   let h=refuses.length?stxMsg('warn','Pas de données pour : '+refuses.map(x=>esc(secNom(x.sec))+' ('+(x.r.status===403?'pas d’accès':esc(x.r.error||'lecture impossible'))+')').join(', ')+'.'):'';
   if(!ok.length)return h;
@@ -5928,7 +5928,7 @@ PAGES.liaison=async()=>{
   if(!LiaisonCommun)return h+'<div class="msg err">'+svg('alerte')+'<div><b>Code du cahier de liaison absent de cette console</b> (Liaison\\Liaison.html) : la console est à reconstruire.</div></div>';
   let d;
   try{d=await liLire(false)}catch(e){if(e.message==='session')throw e;
-    if(/Opération refusée|mettez à jour/i.test(e.message))return h+'<div class="msg warn">'+svg('alerte')+'<div><b>Le script Google du cahier de liaison n’est pas encore en ligne.</b> Il sera mis en ligne par le responsable du pack (Script-Google-liaison.txt).</div></div>';
+    if(/Opération refusée|mettez à jour/i.test(e.message))return h+'<div class="msg warn">'+svg('alerte')+'<div><b>Le script du serveur pour le cahier de liaison n’est pas encore en ligne.</b> Il sera mis en ligne par le responsable du pack (Script-Google-liaison.txt).</div></div>';
     return h+'<div class="msg err">'+svg('alerte')+'<div><b>'+esc(e.message)+'</b></div></div>'}
   GardeFou_exceptions(d);
   const secs=liSecteurs(d);
@@ -5966,7 +5966,7 @@ function liTableau(d,secs){
     const ouv=l.filter(m=>m.etat!=='resolu').length,nl=LiaisonCommun.aLire(s,eq).length,rec=LiaisonCommun.recurrences(s,now).length,res=l.filter(m=>m.etat==='resolu'&&m.fin&&now-m.fin<=7*864e5).length;
     return '<button class="card li-sec" data-li="sec" data-v="'+esc(sec)+'"><h2>'+esc(secNom(sec))+(rec?'<span class="tag warn">▲ Récurrent</span>':'')+'</h2><div class="li-ch">'+
       '<div><b>'+ouv+'</b><span>○ ouverts</span></div><div><b>'+nl+'</b><span>• à lire (équipe '+esc(liEq(eq))+')</span></div><div><b>'+rec+'</b><span>▲ récurrents</span></div><div><b>'+res+'</b><span>✓ résolus 7 j</span></div></div>'+
-      '<p class="hint" style="margin:8px 0 0">'+(d.secteurs[sec].niveau==='modif'?'Modification':'Lecture seule')+(s.archives?' · '+s.archives+' archivés dans la Sheet':'')+'</p></button>'}).join('')+'</div><p class="hint" style="margin-top:10px">Touchez un secteur pour voir ses messages.</p>';
+      '<p class="hint" style="margin:8px 0 0">'+(d.secteurs[sec].niveau==='modif'?'Modification':'Lecture seule')+(s.archives?' · '+s.archives+' archivés sur le serveur':'')+'</p></button>'}).join('')+'</div><p class="hint" style="margin-top:10px">Touchez un secteur pour voir ses messages.</p>';
 }
 function liListe(d){
   const f=LI.f,l=liFiltrer(d),tous=liTous(d),cat=liCat(),C=LiaisonCommun;
@@ -6203,7 +6203,7 @@ function liaisonAccesCarte(c,estAdmin){
     if(!LI.accLecture){LI.accLecture=1;appel('liaison-droits-lire',{}).then(j=>{LI.acc={t:Date.now(),ok:j.status===200,data:j.data||{},err:j.data&&j.data.error||''}}).catch(()=>{}).finally(()=>{LI.accLecture=0;if(S.page==='acces'&&!saisieEnCours())chargerPage()})}
     if(!D)return tete+'<p class="hint" style="margin:0">'+svg('horloge')+' Lecture des droits du cahier…</p></section>';
   }
-  if(!D.ok)return tete+'<p class="hint" style="margin:0">'+(/Opération refusée/.test(D.err)?'Le script Google du cahier de liaison n’est pas encore en ligne.':esc(D.err||'Lecture impossible.'))+'</p></section>';
+  if(!D.ok)return tete+'<p class="hint" style="margin:0">'+(/Opération refusée/.test(D.err)?'Le script du serveur pour le cahier de liaison n’est pas encore en ligne.':esc(D.err||'Lecture impossible.'))+'</p></section>';
   const k=(D.data.comptes||[]).find(x=>x.id===c.id)||{secteurs:{},maj:0};
   if(!LI.accB||LI.accB.id!==c.id)LI.accB={id:c.id,secteurs:Object.assign({},k.secteurs),maj:k.maj,sale:false};
   const B=LI.accB,niv=[['','✕ Aucun'],['lecture','◐ Lecture'],['modif','✓ Modification']];
@@ -6364,7 +6364,11 @@ document.addEventListener('click',e=>{
 // tournant avec SON propre tour, fours, lancements, maintenance ou liaison d'un secteur), un message en grand, des images
 // (ou les pages d'un PDF) ou une page internet. Réglage rangé dans Google avec la configuration du pack (site.teles) par
 // le serveur de ce PC (/api/teles) : la télé le relit en moins de 30 s. Droit : celui de « Écrans télé » (lecture : voir ;
-// modification : changer). La console en ligne (sans le PC) ne le fait pas : il faudrait une mise à jour du script Google.
+// modification : changer).
+// Console en ligne SANS le PC (2026-12-11, servie par le serveur Lynk) : mêmes écrans, par les opérations teles-lire /
+// teles-ecrire du script (teles-google.js, mêmes règles que serveur.mjs). Images : préparées ici puis rangées comme les
+// photos (opération tele-image, droit « Écrans télé »). Restent au PC : PDF et PowerPoint (convertis par Windows / PowerPoint), ajout de vidéos et de
+// MP3 (vérifiés et convertis par le programme du PC) ; ceux déjà envoyés se gardent, se rangent et se retirent ici.
 const TV_TYPES=[['ecran','Écran Lynk'],['message','Message en grand'],['image','Images, PDF ou PowerPoint'],['video','Vidéo en boucle'],['web','Page internet'],['aucun','Rien (écran d’attente)']];
 // Vidéos (2026-11-12) : vérifiées (et converties s'il le faut) par le programme de ce PC, envoyées à Google en morceaux (le PC
 // et les télés sont sur des réseaux séparés), puis téléchargées par chaque télé. 10 au plus, jouées à la suite sans fin ;
@@ -6387,10 +6391,24 @@ const tvLoc=v=>{const d=new Date(v),p=n=>String(n).padStart(2,'0');return d.getF
 const tvMsgFini=m=>m.finOn?!(new Date(m.fin).getTime()>Date.now()):Number(m.fin)>0&&Number(m.fin)<=Date.now();
 const tvMsgActifs=l=>(l||[]).filter(m=>m.on!==false&&!tvMsgFini(m)).length;
 S.tv={d:null,lu:0,err:'',b:null,msg:null,occupe:false,envoi:'',envoiPct:null,envoiQui:'',retirer:false};
-const tvMod=()=>CONSOLE_PC&&droit('teles')==='modif';
+const tvMod=()=>droit('teles')==='modif';
+// Liste (sans corps) ou changement d'UNE télé (corps) : serveur de ce PC, sinon script du serveur (2026-12-11). Même
+// réponse dans les deux cas (liste relue), mêmes messages d'erreur (409 « changé entre-temps » compris).
+async function tvApi(corps){
+  if(CONSOLE_PC)return apiPC('/api/teles',corps);
+  const j=await appel(corps?'teles-ecrire':'teles-lire',corps||{});
+  // Écriture réussie : lectures gardées vidées, comme les autres écritures (une lecture partie avant n'y est jamais rangée).
+  if(j.status===200&&corps)S.charge={};
+  if(j.status===200)return j.data||{};
+  const e=j.data&&j.data.error||'';
+  // Script du serveur pas encore mis à jour : il ne connaît pas ces opérations.
+  if(j.status===400&&/^Opération refusée/.test(e))throw new Error('Le script du serveur doit d’abord être mis à jour pour régler les télés depuis la console en ligne. En attendant, utilisez la console du PC.');
+  throw new Error(e||'Le serveur a refusé ('+j.status+').');
+}
 async function tvCharger(force){
   const T=S.tv;if(T.d&&!force&&Date.now()-T.lu<15000)return;
-  try{T.d=tvPropre(await apiPC('/api/teles'));T.lu=Date.now();T.err=''}catch(x){if(x.message==='session')throw x;T.err=x.message}
+  T.essai=Date.now(); // relecture automatique en ligne : une minute entre deux essais, même après un échec
+  try{T.d=tvPropre(await tvApi());T.lu=Date.now();T.err=''}catch(x){if(x.message==='session')throw x;T.err=x.message}
 }
 // Liste relue remise en forme (2026-11-27, relecteur passe 4) : un contenu de télé abîmé (images ou vidéos absentes,
 // contenu qui n'est pas un objet) ne doit jamais faire planter la page Télés : sinon impossible de le réparer d'ici.
@@ -6415,7 +6433,7 @@ function tvResume(c,t){
   if(c.type==='video'){const l=c.videos||[],son=c.son?' · avec le son':'';
     return l.length===1?'Vidéo · '+l[0].nom+son:'Vidéos à la suite · '+l.length+' : '+l.map(v=>v.nom).join(', ').slice(0,90)+son}
   // Contenu illisible dans Google (2026-11-27) : remplacé par « rien » côté PC ; le dire pour qu'on le règle de nouveau.
-  if(c.abime)return 'Contenu illisible dans Google : choisissez de nouveau ce que la télé affiche';
+  if(c.abime)return 'Contenu illisible sur le serveur : choisissez de nouveau ce que la télé affiche';
   return 'Rien (écran d’attente)';
 }
 // Santé du Raspberry de chaque télé (2026-11-26, demande : « des données sur les Raspberry des télés ») : mêmes mots que
@@ -6452,7 +6470,6 @@ function tvCss(){
 }
 PAGES.teles=async()=>{
   let h=enTete('teles','Ce que montre chaque télé de l’atelier (un Raspberry Pi par télé). Un changement arrive sur la télé en moins d’une minute.');
-  if(!CONSOLE_PC)return h+'<div class="msg info">'+svg('aide')+'<div>Les télés se règlent depuis la console du PC du bureau (logiciel Lynk). La console en ligne ne le fait pas encore (il faudrait une mise à jour du script Google).</div></div>';
   tvCss();const T=S.tv;
   if(!T.b)await tvCharger(false);
   if(T.msg)h+='<div class="msg '+T.msg[0]+'" role="status">'+svg(T.msg[0]==='ok'?'ok':'alerte')+'<div>'+T.msg[1]+'</div></div>';
@@ -6462,7 +6479,8 @@ PAGES.teles=async()=>{
   // À surveiller (2026-11-24) : les télés seulement, d'après l'onglet « Tablettes » de la Sheet (lecture gardée en
   // mémoire, comme la partie Tablettes ; il faut le droit « Tablettes »). Pas pendant le réglage d'une télé.
   if(!T.b&&droit('tablettes')){
-    const [r,ign]=await Promise.all([lire('tablettes-lire').catch(x=>{if(x.message==='session')throw x;return null}),apiPC('/api/alertes-ignorees').catch(x=>{if(x.message==='session')throw x;return null})]);
+    // Alertes ignorées : gardées par la console du PC seulement (en ligne : toutes montrées, sans bouton « Ignorer »).
+    const [r,ign]=await Promise.all([lire('tablettes-lire').catch(x=>{if(x.message==='session')throw x;return null}),CONSOLE_PC?apiPC('/api/alertes-ignorees').catch(x=>{if(x.message==='session')throw x;return null}):null]);
     // Seulement les télés (zone « Télé · <id> ») : les lignes ignorées des tablettes ne sont pas touchées d'ici.
     if(r&&r.ok)h+=carteSurveiller((r.data.tablettes||[]).filter(t=>/^Télé · /.test(String(t.zone||''))),{ign,peutIgn:!!ign&&peutModif('tablettes'),titre:'Télés à surveiller'});
   }
@@ -6477,7 +6495,7 @@ function tvListe(){
     // Droits par secteur (2026-11-12) : une télé d'un autre secteur (ou commune) est montrée, mais pas modifiable.
     (mod&&t.modifiable!==false?'<button class="btn'+(t.nouvelle?' pri':'')+'" data-tv="ouvrir" data-id="'+esc(t.id)+'">'+(t.nouvelle?'Régler cette télé':'Changer')+'</button>':mod?'<span class="tag" title="Seul l’administrateur peut la changer">• lecture seule (autre secteur ou télé commune)</span>':'')+tvSante(t)+'</div>').join('')
     :'<div class="vide">Aucune télé pour le moment. Une télé branchée apparaît ici toute seule (« nouvelle télé »).</div>';
-  h+='<p class="hint" style="margin:6px 0 0">« Réglage reçu » : la télé a lu le dernier changement (vérifié à chaque visite, une fois par minute). La dernière visite est notée par Google au plus toutes les 5 minutes.</p></section>';
+  h+='<p class="hint" style="margin:6px 0 0">« Réglage reçu » : la télé a lu le dernier changement (vérifié à chaque visite, une fois par minute). La dernière visite est notée par le serveur au plus toutes les 5 minutes.</p></section>';
   if(mod)h+='<section class="card" style="margin-top:16px"><h2>Ajouter une télé</h2><div class="row"><label class="lbl" style="margin:0;flex:1;min-width:240px">Nom de la télé (celui de la carte du Raspberry Pi)<input class="in" id="tvNouvId" maxlength="40" placeholder="ex. tele-fours" autocomplete="off"></label><button class="btn pri" data-tv="ajouter">Ajouter</button></div>'+
     '<p class="hint" style="margin:8px 0 0">Lettres minuscules, chiffres et tirets. Plus simple : préparez la carte avec ce nom, branchez la télé : elle apparaît ici d’elle-même.</p></section>';
   h+='<section class="card" style="margin-top:16px"><h2>Adresse ouverte par une télé</h2><p class="hint" style="margin:0">Le Raspberry Pi ouvre <b>http://127.0.0.1:8789/tele?id=</b><i>nom-de-la-télé</i> (plus tard : l’adresse du serveur Lynk de l’entreprise suivie de <b>/tele?id=</b>…). Aucun bouton à l’écran : tout se règle ici.</p>'+
@@ -6546,7 +6564,7 @@ function tvMusiqueResume(m){
 // Ce que la télé dit de sa musique (2026-11-17, « pas de son sur la télé ») : état remonté par le Raspberry à chaque
 // visite (musiqueEtat = {code, son}). son : sortie son trouvée par le Raspberry (hdmi, aucune, pactl absent).
 const TV_MUS_ETATS={joue:'✓ musique en lecture',attente:'• musique prête, pas encore lancée',bloque:'! musique : lecture refusée par le navigateur de la télé',
-  illisible:'! musique : morceau illisible (renvoyez le MP3)',err:'! musique : téléchargement en erreur (morceau absent de Google ?)',
+  illisible:'! musique : morceau illisible (renvoyez le MP3)',err:'! musique : téléchargement en erreur (morceau absent du serveur ?)',
   veille:'• musique en pause (veille)',sirene:'• musique en pause (sirène des fours)',heures:'• musique en pause (hors des heures réglées)',
   message:'• musique en pause (message important)',video:'• musique en pause (vidéo avec le son)'};
 function tvMusiqueTag(t){
@@ -6562,13 +6580,15 @@ function tvMusique(dis){
   let h='<div class="tv-ms" role="group" aria-labelledby="tvmuTitre"><h3 id="tvmuTitre">Musique de fond</h3>'+
     '<div class="tr-o"><input type="checkbox" id="tvmuActif" data-tvmu="actif"'+(m.actif?' checked':'')+dis+'><div><label for="tvmuActif">Diffuser de la musique en fond</label>'+
     '<div class="hint">Elle joue <b>derrière ce que la télé affiche</b> (écran Lynk, images, page internet, vidéo muette…) et continue quand l’affichage change.</div></div></div>';
-  h+=(l.length?'<div class="tv-vids">'+l.map((v,i)=>'<div class="tv-vid"><span class="tr-n">'+(i+1)+'</span><div class="tv-vn"><b>'+esc(v.nom)+'</b><br><span class="hint">'+tvMo(v.taille)+(v.duree?' · '+tvMinSec(v.duree):'')+' · ✓ envoyé dans Google</span></div>'+
+  h+=(l.length?'<div class="tv-vids">'+l.map((v,i)=>'<div class="tv-vid"><span class="tr-n">'+(i+1)+'</span><div class="tv-vn"><b>'+esc(v.nom)+'</b><br><span class="hint">'+tvMo(v.taille)+(v.duree?' · '+tvMinSec(v.duree):'')+' · ✓ envoyé au serveur</span></div>'+
       '<button class="btn tr-f" type="button" data-tv="mus-monte" data-i="'+i+'" aria-label="Monter « '+esc(v.nom)+' »"'+(i===0||dis?' disabled':'')+'>↑</button>'+
       '<button class="btn tr-f" type="button" data-tv="mus-descend" data-i="'+i+'" aria-label="Descendre « '+esc(v.nom)+' »"'+(i===l.length-1||dis?' disabled':'')+'>↓</button>'+
       '<button class="btn dan" type="button" data-tv="mus-retirer" data-i="'+i+'" aria-label="Retirer « '+esc(v.nom)+' »"'+dis+'>Retirer</button></div>').join('')+'</div>'+
       '<p class="hint">'+l.length+' morceau'+(l.length>1?'x':'')+' · '+tvMo(l.reduce((s,v)=>s+v.taille,0))+(connue?' · durée totale '+tvMinSec(tot):'')+'</p>'
     :'<p class="hint">Aucun morceau pour le moment.</p>');
-  h+=(l.length<TV_MUS_MAX?'<label class="lbl">Ajouter un ou plusieurs MP3<input class="in" type="file" data-tvmu="fichier" accept="audio/mpeg,.mp3" multiple'+dis+'></label>':'<p class="hint">'+TV_MUS_MAX+' morceaux au plus.</p>')+
+  // En ligne (2026-12-11) : un MP3 est vérifié par le programme du PC du bureau avant l'envoi.
+  h+=(!CONSOLE_PC?'<div class="msg info">'+svg('aide')+'<div><b>Ajouter un MP3 : depuis la console du PC seulement.</b> Ici, vous pouvez régler la musique et garder, ranger ou retirer les morceaux déjà envoyés (un morceau retiré de toutes les télés est effacé du serveur : à renvoyer depuis la console du PC).</div></div>':
+    l.length<TV_MUS_MAX?'<label class="lbl">Ajouter un ou plusieurs MP3<input class="in" type="file" data-tvmu="fichier" accept="audio/mpeg,.mp3" multiple'+dis+'></label>':'<p class="hint">'+TV_MUS_MAX+' morceaux au plus.</p>')+
     '<div class="tv-vprog"'+(T.envoiPct==null||T.envoiQui!=='musique'?' hidden':'')+'><progress id="tvMusBarre" max="100" value="'+(T.envoiPct||0)+'" aria-label="Avancement de l’envoi du morceau"></progress></div>'+
     '<p class="hint" id="tvMusEnvoi" role="status">'+esc(T.envoiQui==='musique'?T.envoi:'')+'</p>'+
     // Résultat du dernier ajout de MP3 répété ici (2026-11-16 : affiché seulement en haut, il passait inaperçu).
@@ -6583,7 +6603,7 @@ function tvMusique(dis){
   else if(m.actif)h+='<p class="hint">'+(m.horaire?'Musique '+(m.fin<m.debut?'chaque jour de <b>'+esc(m.debut)+'</b> au lendemain <b>'+esc(m.fin)+'</b>':'chaque jour de <b>'+esc(m.debut)+'</b> à <b>'+esc(m.fin)+'</b>')+' (heure de Paris).':'Musique toute la journée (en dehors de la mise en veille).')+'</p>';
   return h+'<p class="hint">La musique se met en <b>pause d’elle-même</b> pendant la mise en veille, quand la <b>sirène d’un four</b> sonne (la sirène reste seule audible), sous un message <b>« Important »</b> et pendant une vidéo jouée <b>« Avec le son »</b> ; elle reprend ensuite là où elle était. '+
     'Le son sort par la télé (câble HDMI) : le volume ci-dessus s’ajoute à celui de la télé.</p>'+
-    '<p class="hint">MP3 seulement, <b>'+TV_MUS_MO+' Mo au plus</b> par morceau, '+TV_MUS_MAX+' morceaux au plus. Chaque morceau est <b>vérifié</b> sur ce PC, envoyé dans Google (barre d’avancement ; si l’envoi est coupé, ajoutez de nouveau le même fichier : il reprend où il s’était arrêté), puis <b>chaque télé le télécharge</b> et le garde (il joue ensuite même sans réseau). Rien ne change sur la télé avant « Enregistrer ».</p></div>';
+    (!CONSOLE_PC?'</div>':'<p class="hint">MP3 seulement, <b>'+TV_MUS_MO+' Mo au plus</b> par morceau, '+TV_MUS_MAX+' morceaux au plus. Chaque morceau est <b>vérifié</b> sur ce PC, envoyé au serveur (barre d’avancement ; si l’envoi est coupé, ajoutez de nouveau le même fichier : il reprend où il s’était arrêté), puis <b>chaque télé le télécharge</b> et le garde (il joue ensuite même sans réseau). Rien ne change sur la télé avant « Enregistrer ».</p></div>');
 }
 // Brouillon de la télé ouverte : tous les champs de tous les types sont gardés (changer de type ne perd rien).
 function tvOuvrir(t){
@@ -6636,33 +6656,39 @@ function tvEditeur(){
     h+='<h3>Images, PDF ou PowerPoint</h3><label class="lbl">Nom (pour vous y retrouver)<input class="in" data-tvf="docNom" maxlength="80" value="'+esc(c.docNom)+'" placeholder="ex. Consignes de la semaine"'+dis+'></label>'+
       '<div class="tv-imgs">'+(c.images.length?c.images.map((id,i)=>'<div class="tv-img">'+(S.photos[id]?'<img alt="Page '+(i+1)+'" src="'+S.photos[id]+'">':'<span class="hint">Page '+(i+1)+'</span>'+vignette(id))+'<span class="hint">Page '+(i+1)+'</span>'+
         (dis?'':'<button class="btn" data-tv="img-suppr" data-i="'+i+'" aria-label="Retirer la page '+(i+1)+'">Retirer</button>')+'</div>').join(''):'<span class="hint">Aucune image pour le moment.</span>')+'</div>'+
-      '<label class="lbl">Ajouter des images, un PDF ou un PowerPoint<input class="in" type="file" data-tvf="fichier" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf,.pptx,.ppsx,.ppt,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.presentationml.slideshow,application/vnd.ms-powerpoint" multiple'+dis+'></label>'+
+      (CONSOLE_PC?'<label class="lbl">Ajouter des images, un PDF ou un PowerPoint<input class="in" type="file" data-tvf="fichier" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf,.pptx,.ppsx,.ppt,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.presentationml.slideshow,application/vnd.ms-powerpoint" multiple'+dis+'></label>':
+        '<label class="lbl">Ajouter des images<input class="in" type="file" data-tvf="fichier" accept="image/jpeg,image/png,image/webp" multiple'+dis+'></label>')+
       '<p class="hint" id="tvEnvoi" role="status">'+esc(T.envoiQui==='musique'?'':T.envoi)+'</p>'+
-      '<p class="hint">Image : JPG, PNG ou WebP, <b>'+TV_IMG_MO+' Mo au plus</b>. PDF : <b>'+TV_PDF_MO+' Mo et '+TV_PDF_PAGES+' pages au plus</b> (chaque page devient une image). '+
+      (CONSOLE_PC?'<p class="hint">Image : JPG, PNG ou WebP, <b>'+TV_IMG_MO+' Mo au plus</b>. PDF : <b>'+TV_PDF_MO+' Mo et '+TV_PDF_PAGES+' pages au plus</b> (chaque page devient une image). '+
         'PowerPoint (.pptx, .ppsx, .ppt) : <b>'+TV_PPTX_MO+' Mo au plus</b>, converti par le PowerPoint de ce PC (jusqu’à 1 minute) ; chaque diapo devient une image fixe : <b>les animations, vidéos et sons ne sont pas gardés</b>, les diapos masquées sont sautées. '+
-        TV_IMAGES_MAX+' pages en tout au plus. Une page à la fois, en entier.</p>'+
+        TV_IMAGES_MAX+' pages en tout au plus. Une page à la fois, en entier.</p>':
+        // En ligne (2026-12-11) : la conversion des PDF (Windows) et des PowerPoint (PowerPoint) se fait sur le PC du bureau.
+        '<p class="hint">Image : JPG, PNG ou WebP, <b>'+TV_IMG_MO+' Mo au plus</b>, '+TV_IMAGES_MAX+' pages en tout au plus. Une page à la fois, en entier.</p>'+
+        '<div class="msg info">'+svg('aide')+'<div><b>PDF et PowerPoint : depuis la console du PC seulement</b> (c’est le PC du bureau qui les transforme en images). Ici, vous pouvez envoyer chaque page enregistrée en image.</div></div>')+
       '<label class="chip"><input type="checkbox" data-tvf="remplir"'+(c.remplir?' checked':'')+dis+'>Remplir tout l’écran</label><p class="hint">Coché : plus de bandes noires, mais les bords peuvent être un peu coupés si le format n’est pas celui de la télé. Décoché : tout est visible, avec des bandes noires si besoin.</p>'+
       '<label class="lbl">Chaque page reste<select class="in" data-tvf="duree" style="width:auto"'+dis+'>'+(d.dureesImages||[]).map(s=>'<option value="'+s+'"'+(s===Number(c.duree)?' selected':'')+'>'+trDuree(s)+'</option>').join('')+'</select></label>';
   }
   if(c.type==='video'){
     const l=c.videos,tot=l.reduce((s,v)=>s+(v.duree||0),0),connue=l.length&&l.every(v=>v.duree>0);
     h+='<h3>Vidéo en boucle</h3><p class="hint" style="margin-top:0">'+(l.length>1?'Les vidéos passent <b>l’une après l’autre, dans cet ordre</b>, puis la liste recommence sans fin.':'Une seule vidéo : elle tourne <b>en boucle</b>. Ajoutez-en d’autres pour qu’elles passent l’une après l’autre.')+'</p>'+
-      (l.length?'<div class="tv-vids">'+l.map((v,i)=>'<div class="tv-vid"><span class="tr-n">'+(i+1)+'</span><div class="tv-vn"><b>'+esc(v.nom)+'</b><br><span class="hint">'+tvMo(v.taille)+(v.duree?' · '+tvMinSec(v.duree):'')+' · ✓ envoyée dans Google</span></div>'+
+      (l.length?'<div class="tv-vids">'+l.map((v,i)=>'<div class="tv-vid"><span class="tr-n">'+(i+1)+'</span><div class="tv-vn"><b>'+esc(v.nom)+'</b><br><span class="hint">'+tvMo(v.taille)+(v.duree?' · '+tvMinSec(v.duree):'')+' · ✓ envoyée au serveur</span></div>'+
         '<button class="btn tr-f" type="button" data-tv="vid-monte" data-i="'+i+'" aria-label="Monter « '+esc(v.nom)+' »"'+(i===0||dis?' disabled':'')+'>↑</button>'+
         '<button class="btn tr-f" type="button" data-tv="vid-descend" data-i="'+i+'" aria-label="Descendre « '+esc(v.nom)+' »"'+(i===l.length-1||dis?' disabled':'')+'>↓</button>'+
         '<button class="btn dan" type="button" data-tv="vid-retirer" data-i="'+i+'" aria-label="Retirer « '+esc(v.nom)+' »"'+dis+'>Retirer</button></div>').join('')+'</div>'+
         '<p class="hint">'+l.length+' vidéo'+(l.length>1?'s':'')+' · '+tvMo(l.reduce((s,v)=>s+v.taille,0))+(connue?' · durée totale '+tvMinSec(tot):'')+'</p>'
       :'<p class="hint">Aucune vidéo pour le moment.</p>')+
-      (l.length<TV_VID_MAX?'<label class="lbl">Ajouter une ou plusieurs vidéos<input class="in" type="file" data-tvf="video" accept="video/mp4,video/webm,video/quicktime,video/x-matroska,.mp4,.webm,.m4v,.mov,.mkv" multiple'+dis+'></label>':'<p class="hint">'+TV_VID_MAX+' vidéos au plus.</p>')+
+      // En ligne (2026-12-11) : une vidéo est vérifiée et convertie par le programme du PC du bureau avant l'envoi.
+      (!CONSOLE_PC?'<div class="msg info">'+svg('aide')+'<div><b>Ajouter une vidéo : depuis la console du PC seulement</b> (le PC du bureau la vérifie et la convertit si besoin). Ici, vous pouvez garder, ranger ou retirer les vidéos déjà envoyées (une vidéo retirée de toutes les télés est effacée du serveur : à renvoyer depuis la console du PC).</div></div>':
+      l.length<TV_VID_MAX?'<label class="lbl">Ajouter une ou plusieurs vidéos<input class="in" type="file" data-tvf="video" accept="video/mp4,video/webm,video/quicktime,video/x-matroska,.mp4,.webm,.m4v,.mov,.mkv" multiple'+dis+'></label>':'<p class="hint">'+TV_VID_MAX+' vidéos au plus.</p>')+
       // Envoi d'un MP3 en cours (musique de fond) : son avancement s'affiche dans le bloc de la musique, pas ici.
       '<div class="tv-vprog"'+(T.envoiPct==null||T.envoiQui==='musique'?' hidden':'')+'><progress id="tvVidBarre" max="100" value="'+(T.envoiPct||0)+'" aria-label="Avancement de l’envoi"></progress></div>'+
       '<p class="hint" id="tvEnvoi" role="status">'+esc(T.envoiQui==='musique'?'':T.envoi)+'</p>'+
       '<label class="chip"><input type="checkbox" data-tvf="son"'+(c.son?' checked':'')+dis+'>Avec le son</label> '+
       '<label class="chip"><input type="checkbox" data-tvf="remplir"'+(c.remplir?' checked':'')+dis+'>Remplir tout l’écran</label><p class="hint">Coché : plus de bandes noires, mais les bords peuvent être un peu coupés si le format n’est pas celui de la télé. Décoché : tout est visible, avec des bandes noires si besoin.</p>'+
-      '<p class="hint">Format conseillé : <b>MP4 (H.264), 1080p</b>. Chaque vidéo est d’abord <b>vérifiée</b> sur ce PC ; si la télé ne saurait pas bien la lire (vidéo de YouTube en AV1 ou VP9, WebM, MKV, 4K, débit trop fort…), elle est <b>convertie par Windows</b> en MP4 H.264 (quelques minutes pour une longue vidéo). '+
+      (!CONSOLE_PC?'':'<p class="hint">Format conseillé : <b>MP4 (H.264), 1080p</b>. Chaque vidéo est d’abord <b>vérifiée</b> sur ce PC ; si la télé ne saurait pas bien la lire (vidéo de YouTube en AV1 ou VP9, WebM, MKV, 4K, débit trop fort…), elle est <b>convertie par Windows</b> en MP4 H.264 (quelques minutes pour une longue vidéo). '+
         '<b>'+TV_VID_MO+' Mo au plus</b> par vidéo une fois prête, '+TV_VID_MAX+' vidéos au plus. '+
-        'Elle est ensuite envoyée dans Google (barre d’avancement ; si l’envoi est coupé, ajoutez de nouveau la même vidéo : il reprend où il s’était arrêté), puis <b>chaque télé la télécharge</b> et la garde (elle passe ensuite même sans réseau). '+
-        'La télé affiche l’avancement. Sans « Avec le son », la vidéo est muette.</p>';
+        'Elle est ensuite envoyée au serveur (barre d’avancement ; si l’envoi est coupé, ajoutez de nouveau la même vidéo : il reprend où il s’était arrêté), puis <b>chaque télé la télécharge</b> et la garde (elle passe ensuite même sans réseau). '+
+        'La télé affiche l’avancement. Sans « Avec le son », la vidéo est muette.</p>');
   }
   if(c.type==='web'){
     h+='<h3>Page internet</h3><label class="lbl">Adresse de la page<input class="in" type="url" data-tvf="adresse" maxlength="500" value="'+esc(c.adresse)+'" placeholder="https://…"'+dis+'></label>'+
@@ -6672,9 +6698,10 @@ function tvEditeur(){
   if(c.type==='aucun')h+='<p class="hint">La télé affiche l’écran d’attente Lynk (nom de la télé et heure).</p>';
   h+=tvVeille(dis);
   h+=tvMusique(dis);
-  h+='<div class="tv-pied">'+(tvMod()?'<button class="btn pri" data-tv="enregistrer"'+(T.occupe?' disabled':'')+'>'+svg('ok')+'Enregistrer — la télé change en moins de 30 s</button>':'')+
+  h+='<div class="tv-pied">'+(tvMod()?'<button class="btn pri" data-tv="enregistrer"'+(T.occupe?' disabled':'')+'>'+svg('ok')+'Enregistrer — la télé change en moins d’une minute</button>':'')+
     '<button class="btn" data-tv="annuler">'+(tvMod()?'Annuler':'Retour à la liste')+'</button>'+
-    (!b.nouvelle?'<a class="btn" href="/tele?id='+encodeURIComponent(b.id)+'&apercu=1" target="_blank" rel="noopener">'+svg('ecran')+'Voir comme la télé (réglage enregistré)</a>':'')+
+    // Aperçu : page /tele du programme du PC (absente du serveur Lynk) : console du PC seulement.
+    (CONSOLE_PC&&!b.nouvelle?'<a class="btn" href="/tele?id='+encodeURIComponent(b.id)+'&apercu=1" target="_blank" rel="noopener">'+svg('ecran')+'Voir comme la télé (réglage enregistré)</a>':'')+
     '<span class="grow"></span>'+(tvMod()&&!b.nouvelle?(T.retirer?'<span class="hint">Retirer cette télé de la liste ?</span><button class="btn dan plein" data-tv="retirer-ok">Oui, retirer</button><button class="btn" data-tv="retirer-non">Non</button>':'<button class="btn dan" data-tv="retirer">Retirer cette télé</button>'):'')+'</div></section>';
   return h;
 }
@@ -6762,14 +6789,14 @@ async function tvEnregistrer(){
     if(b.c.type==='ecran'&&b.c.ecran==='tournant'){const t=b.tournant;corps.tournant={ecrans:t.ecrans.map(e=>({id:e.id,on:e.on,duree:e.duree})),priorite:t.priorite,theme:t.theme,nuit:t.nuit,messages:tvMessagesCorps(t.messages||[])}}}
   catch(x){T.msg=['err','✕ '+esc(x.message)];return chargerPage()}
   T.occupe=true;T.msg=null;chargerPage();
-  try{T.d=await apiPC('/api/teles',corps);T.lu=Date.now();T.b=null;T.msg=['ok','✓ Enregistré : la télé « '+esc(b.nom||b.id)+' » change en moins d’une minute. « Réglage reçu » s’affiche quand elle l’a lu.']}
+  try{T.d=tvPropre(await tvApi(corps));T.lu=Date.now();T.b=null;T.msg=['ok','✓ Enregistré : la télé « '+esc(b.nom||b.id)+' » change en moins d’une minute. « Réglage reçu » s’affiche quand elle l’a lu.']}
   catch(x){if(x.message==='session'){T.occupe=false;return}
     T.msg=['err','✕ '+esc(x.message)];if(/changé entre-temps/.test(x.message)){T.b=null;await tvCharger(true)}}
   T.occupe=false;chargerPage();
 }
 async function tvRetirer(){
   const T=S.tv,b=T.b;if(!b||T.occupe)return;T.occupe=true;
-  try{T.d=await apiPC('/api/teles',{id:b.id,supprimer:true,depuis:b.depuis});T.lu=Date.now();T.b=null;T.msg=['ok','✓ Télé « '+esc(b.nom||b.id)+' » retirée. Si elle est encore branchée, elle réapparaît en « nouvelle télé ».']}
+  try{T.d=tvPropre(await tvApi({id:b.id,supprimer:true,depuis:b.depuis}));T.lu=Date.now();T.b=null;T.msg=['ok','✓ Télé « '+esc(b.nom||b.id)+' » retirée. Si elle est encore branchée, elle réapparaît en « nouvelle télé ».']}
   catch(x){if(x.message!=='session')T.msg=['err','✕ '+esc(x.message)]}
   T.occupe=false;T.retirer=false;chargerPage();
 }
@@ -6781,7 +6808,11 @@ const tvJpeg=data=>new Promise((ok,ko)=>{const im=new Image();im.onload=()=>{con
 function tvEnvoi(t){S.tv.envoi=t;const e=document.getElementById('tvEnvoi');if(e)e.textContent=t}
 async function tvAjouterImage(b,data){
   if(b.c.images.length>=TV_IMAGES_MAX)throw new Error(TV_IMAGES_MAX+' pages au plus : retirez-en avant d’en ajouter.');
-  const r=await apiPC('/api/tele-image',{data});S.photos[r.id]=data;b.c.images.push(r.id);
+  // En ligne (2026-12-11) : rangée comme les photos des applis (nom tiré au hasard), sans le PC ; opération tele-image
+  // = photo-ecrire réservée au droit « Écrans télé » en modification.
+  const r=CONSOLE_PC?await apiPC('/api/tele-image',{data}):await (async()=>{const id='p'+alea(24),j=await appel('tele-image',{id,data});
+    if(j.status!==200)throw new Error((j.data&&j.data.error)||'Image refusée par le serveur.');return {id}})();
+  S.photos[r.id]=data;b.c.images.push(r.id);
 }
 async function tvFichiers(liste){
   const T=S.tv,b=T.b;if(!b||T.occupe||!liste.length)return;
@@ -6789,6 +6820,8 @@ async function tvFichiers(liste){
   try{
     for(const f of liste){
       const nom=f.name.replace(/\.[a-z0-9]{2,5}$/i,'').slice(0,80);
+      // En ligne (2026-12-11) : PDF et PowerPoint sont transformés en images par le PC du bureau (Windows, PowerPoint).
+      if(!CONSOLE_PC&&(f.type==='application/pdf'||/\.pdf$/i.test(f.name)||tvPptx(f)))throw new Error('« '+f.name+' » : les PDF et les PowerPoint s’envoient depuis la console du PC seulement. Ici : envoyez chaque page enregistrée en image (JPG, PNG ou WebP).');
       if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){
         if(f.size>TV_PDF_MO*1e6)throw new Error('« '+f.name+' » : PDF trop lourd ('+TV_PDF_MO+' Mo au plus).');
         tvEnvoi('Conversion de « '+f.name+' » en images (quelques secondes)…');
@@ -6824,6 +6857,8 @@ function tvAvance(t,pct){const mu=S.tv.envoiQui==='musique';S.tv.envoi=t;S.tv.en
 // Envoi du fichier tel quel (pas de JSON : il peut faire plusieurs centaines de Mo) au programme de ce PC.
 // genre 'musique' (2026-11-16) : un MP3 de la musique de fond, même chemin (vérifié sans conversion).
 async function tvFichierPC(f,genre,nom){
+  // En ligne (2026-12-11) : pas de programme du PC pour vérifier et convertir le fichier (le bouton n'y est pas montré).
+  if(!CONSOLE_PC)throw new Error('Ajouter une vidéo ou un MP3 se fait depuis la console du PC seulement.');
   let r;
   try{r=await fetch('/api/tele-video-fichier?nom='+encodeURIComponent(nom||f.name.trim())+(genre==='musique'?'&genre=musique':''),{method:'POST',headers:{'X-Console':'1','X-Console-Nouvelle':'1','X-Jeton':S.jeton||'','Content-Type':'application/octet-stream'},body:f,cache:'no-store'})}
   catch(e){throw new Error('La console du PC ne répond plus : relancez le logiciel « Console Pack Tablettes ».')}
@@ -6845,7 +6880,7 @@ async function tvVideoEnvoyer(b,f){
   // Même vidéo déjà dans la liste (B6) : pas ajoutée deux fois (la télé la rejouerait du début).
   if(b.c.videos.some(v=>v.id===e.video.id))return '• « '+nom+' » est déjà dans la liste : pas ajoutée une deuxième fois.';
   b.c.videos.push(e.video);
-  return (e.analyseConvertie?'⚠ « '+nom+' » : '+e.verdict.replace(/^⚠ À convertir : /,'à convertir (')+') → convertie par Windows en « '+e.video.nom+' » ('+e.analyseConvertie+')':'✓ « '+nom+' » : prête pour la télé ('+e.analyse+')')+', envoyée dans Google.';
+  return (e.analyseConvertie?'⚠ « '+nom+' » : '+e.verdict.replace(/^⚠ À convertir : /,'à convertir (')+') → convertie par Windows en « '+e.video.nom+' » ('+e.analyseConvertie+')':'✓ « '+nom+' » : prête pour la télé ('+e.analyse+')')+', envoyée au serveur.';
 }
 // Suivi d'une préparation du PC jusqu'à la fin (vidéo ou musique, 2026-11-16 : sorti de tvVideoEnvoyer, inchangé).
 // Suivi tolérant (développeur 2026-11-12, B4) : une conversion peut durer 2 h ; une erreur passagère (Google qui ne
@@ -6879,7 +6914,7 @@ async function tvMusiqueEnvoyer(b,f){
   const e=await tvSuivre(job,nom);
   if(l.some(v=>v.id===e.video.id))return '• « '+nom+' » est déjà dans la liste : pas ajouté une deuxième fois.';
   l.push(e.video);
-  return '✓ « '+nom+' » : '+(e.analyse||'MP3 lisible')+', envoyé dans Google.';
+  return '✓ « '+nom+' » : '+(e.analyse||'MP3 lisible')+', envoyé au serveur.';
 }
 async function tvMusiques(liste){
   const T=S.tv,b=T.b;if(!b||T.occupe||!liste.length)return;
@@ -6981,8 +7016,9 @@ document.addEventListener('click',e=>{
   if(a==='msg-monte'||a==='msg-descend'){const i=+el.dataset.i,j=a==='msg-monte'?i-1:i+1;if(j<0||j>=ml.length)return;[ml[i],ml[j]]=[ml[j],ml[i]];return chargerPage()}
   if(a==='msg-retirer'){ml.splice(+el.dataset.i,1);T.msg=['info','Message retiré. Touchez « Enregistrer » pour l’enlever de la télé (« Annuler » le garde).'];return chargerPage()}
 });
-// Liste relue toutes les 20 s (dernière visite, réglage reçu) tant qu'aucune télé n'est ouverte.
-setInterval(()=>{if(CONSOLE_PC&&S.moi&&S.page==='teles'&&S.tv&&!S.tv.b&&!S.tv.occupe&&document.visibilityState==='visible')tvCharger(true).then(()=>{if(S.page==='teles'&&!S.tv.b)chargerPage()}).catch(()=>{})},20000);
+// Liste relue toutes les 20 s (dernière visite, réglage reçu) tant qu'aucune télé n'est ouverte. En ligne (2026-12-11) :
+// toutes les 60 s environ (chaque lecture passe par le script du serveur), jamais pendant une saisie.
+setInterval(()=>{if((CONSOLE_PC||Date.now()-Math.max(S.tv.lu,S.tv.essai||0)>55000&&!saisieEnCours())&&S.moi&&S.page==='teles'&&S.tv&&!S.tv.b&&!S.tv.occupe&&document.visibilityState==='visible')tvCharger(true).then(()=>{if(S.page==='teles'&&!S.tv.b)chargerPage()}).catch(()=>{})},20000);
 // </teles-console>
 // Apparence & administration : le pack intégré (code administrateur des tablettes) reste dans l'ancienne console.
 // Administration et apparence (lot 7c, 2026-10-15) : mêmes réglages que l'Administration des tablettes (Apparence,
@@ -7001,7 +7037,7 @@ PAGES.apparence=async()=>{
   const A=S.adm,b=A.b,ap=b.apparence,couleur=/^#[0-9a-f]{6}$/i.test(ap.couleur||'')?ap.couleur.toLowerCase():'#0b8a96',rel=r.data.secteursReleve||[];
   if(S.msgAdm)h+='<div class="msg '+S.msgAdm[0]+'" role="status">'+svg(S.msgAdm[0]==='ok'?'ok':'alerte')+'<div>'+S.msgAdm[1]+'</div></div>';
   if(A.msg)h+='<div class="msg '+A.msg[0]+'">'+svg('alerte')+'<div>'+A.msg[1]+'</div></div>';
-  h+='<p class="hint">Ces réglages partent vers toutes les tablettes par Google (moins d’une minute), sans nouvelle version. Personnes, « Qui voit quoi » et machines : leurs propres parties. '+lienAncienne('Secours : ancienne console','#gerer')+'</p>';
+  h+='<p class="hint">Ces réglages partent vers toutes les tablettes par le serveur (moins d’une minute), sans nouvelle version. Personnes, « Qui voit quoi » et machines : leurs propres parties. '+lienAncienne('Secours : ancienne console','#gerer')+'</p>';
   h+='<section class="card" style="margin-bottom:16px"><h2>Site</h2><div class="form"><label class="lbl">Nom affiché sous le logo de l’accueil<input class="in" data-adm="nom" maxlength="60" value="'+esc(b.nom)+'"></label>'+
     '<label class="lbl">Déconnexion automatique sans activité<select class="in" data-adm="inactivite">'+ADM_INACTIVITE.map(m=>'<option value="'+m+'"'+(m===Number(b.inactivite)?' selected':'')+'>'+(m?'après '+m+' min':'jamais')+'</option>').join('')+'</select></label></div></section>';
   h+='<section class="card" style="margin-bottom:16px"><h2>Couleur et logo</h2><div class="row">'+ADM_COULEURS.map(([v,n])=>'<button class="chip" data-ad="couleur" data-v="'+v+'" aria-pressed="'+(v===couleur)+'"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:'+v+'"></span>'+n+'</button>').join('')+
@@ -7030,7 +7066,7 @@ PAGES.apparence=async()=>{
           const offF=id==='fours'&&z.secteur!=='frittage',off=(id==='releve'&&!releve)||offF;
           return '<button class="chip" data-ad="zone-appli" data-i="'+i+'" data-a="'+id+'" aria-pressed="'+(!off&&z.applis.includes(id))+'"'+(off?' disabled title="'+(offF?'Réservée aux zones du frittage':'Réservée aux secteurs qui ont une relève (frittage)')+'"':'')+'>'+esc(n)+'</button>'}).join('')+'</div>'+
         (releve&&z.applis.includes('releve')?'<div class="row" style="margin-top:6px"><button class="chip" data-ad="zone-lien" data-i="'+i+'" aria-pressed="'+!!z.lienReleve+'">Les machines de la Relève sont dans cette zone</button></div>':'')+
-        (z.googlePropre?'<p class="hint" style="margin:6px 0 0">Cette zone a sa propre Google Sheet (réglée sur une tablette ou dans l’ancienne console ; gardée telle quelle).</p>':'')+'</div>'}).join('')+
+        (z.googlePropre?'<p class="hint" style="margin:6px 0 0">Cette zone a sa propre base (réglée sur une tablette ou dans l’ancienne console ; gardée telle quelle).</p>':'')+'</div>'}).join('')+
       '<div class="row" style="margin-top:8px"><input class="in" id="admNewZ-'+esc(sec)+'" placeholder="Nouvelle zone (ex. '+esc(secNom(sec))+' 2)" maxlength="40" style="flex:1;min-width:180px"><button class="btn" data-ad="zone-plus" data-s="'+esc(sec)+'">'+svg('plus')+'Ajouter la zone</button></div></section>'}).join('');
   return h+'<div class="savebar" style="position:sticky;left:auto;right:auto;bottom:12px"><span class="st">'+(A.sale?'<b style="color:var(--warn)">• Modifications à envoyer.</b>':'Rien de modifié.')+'</span><button class="btn" data-ad="annuler">Annuler</button><button class="btn pri" data-ad="enregistrer"'+(A.sale?'':' disabled')+'>Enregistrer et envoyer</button></div>';
 };
@@ -7105,9 +7141,9 @@ async function actionPC(b){
     else if(act==='revenir-ok'){await apiPC('/api/revenir',{sha:b.dataset.sha});S.histoPC=null;S.msgPC=['ok','Retour fait : les tablettes reprennent cette version.']}
     else if(act==='reglages'){const v=id=>{const x=document.getElementById(id);return x?x.value:''};
       const go={url:v('pcGoU').trim()},gh={proprietaire:v('pcGhP'),depot:v('pcGhD'),branche:v('pcGhB'),api:v('pcGhA').trim()};if(v('pcGoC').trim())go.code=v('pcGoC').trim();if(v('pcGhJ').trim())gh.jeton=v('pcGhJ').trim();
-      await apiPC('/api/reglages',{github:gh,google:go,projet:v('pcProjet').trim()});S.msgPC=['ok','Liaisons enregistrées.'+(go.url!==GOOGLE_URL_PUBLIE?' Rechargez la page pour utiliser la nouvelle adresse Google.':'')]}
-    else if(act==='tester'){const r=await apiPC('/api/tester',{});S.msgPC=['ok','GitHub répond : dépôt '+(r.prive?'privé':'public')+(r.url?' · site '+esc(r.url):'')+'.']}
-    else if(act==='oubli-ok'){await apiPC('/api/reglages',{github:{oublierJeton:true}});S.msgPC=['ok','Jeton GitHub effacé de ce PC.']}
+      await apiPC('/api/reglages',{github:gh,google:go,projet:v('pcProjet').trim()});S.msgPC=['ok','Liaisons enregistrées.'+(go.url!==GOOGLE_URL_PUBLIE?' Rechargez la page pour utiliser la nouvelle adresse du serveur.':'')]}
+    else if(act==='tester'){const r=await apiPC('/api/tester',{});S.msgPC=['ok','La publication en ligne répond : dépôt '+(r.prive?'privé':'public')+(r.url?' · site '+esc(r.url):'')+'.']}
+    else if(act==='oubli-ok'){await apiPC('/api/reglages',{github:{oublierJeton:true}});S.msgPC=['ok','Jeton de publication effacé de ce PC.']}
   }catch(x){S.msgPC=['err','<b>'+esc(x.message)+'</b>']}
   return chargerPage();
 }
@@ -7219,7 +7255,7 @@ function vueRdFiche(sec,d,st,e,mod){
     (e.creeLe?' · créé le '+dateFr(e.creeLe):'')+(e.creePar?' par '+esc(e.creePar):'')+'</p></div><span style="align-self:center">'+rdPt(e.avancement)+'</span>'+
     (m2?'<button class="btn" data-rd="modifier" style="align-self:center">'+svg('crayon')+'Modifier</button>':'')+'</div>';
   h+=rdMsg();
-  if(att)h+='<div class="msg info">'+svg('horloge')+'<div>Essai en cours d’envoi vers Google : son numéro arrive dans un instant. Les modifications seront possibles ensuite.</div></div>';
+  if(att)h+='<div class="msg info">'+svg('horloge')+'<div>Essai en cours d’envoi vers le serveur : son numéro arrive dans un instant. Les modifications seront possibles ensuite.</div></div>';
   h+='<section class="card" style="margin-bottom:6px"><h2>Avancement</h2><p class="hint" style="margin:-6px 0 10px">Changé à la main par le responsable du secteur. Rien ne change tout seul.'+(m2?' « Terminé » : écrivez d’abord la conclusion (section 7).':'')+'</p>'+
     (m2?'<div class="rd-av" role="group" aria-label="Choisir l’avancement">'+RD_AV.map(a=>'<button data-rd="avancement" data-v="'+a[0]+'" aria-pressed="'+(e.avancement===a[0])+'">'+rdPt(a[0])+'</button>').join('')+'</div>':rdPt(e.avancement))+'</section>';
   h+=dsSomm();
@@ -7322,7 +7358,7 @@ function vueRdImport(sec,d,st){
     h+='<section class="card" style="margin-top:16px"><h2>3. Machines : nom de l’Excel → machine du parc</h2><p class="hint" style="margin:0 0 10px">Choisissez la machine du parc (le n° de série y est lu) ou gardez le nom de l’Excel.</p><table><tbody>'+
       noms.map((n,i)=>'<tr><td><b>'+esc(n)+'</b></td><td><label class="sr" for="rdm-'+i+'">Machine du parc pour '+esc(n)+'</label><select class="in" id="rdm-'+i+'" data-rd-map="'+esc(n)+'"><option value="">Garder « '+esc(n)+' » (pas dans le parc)</option>'+
         parc.map(m=>'<option value="'+esc(m.nom)+'"'+(I.carte[n]===m.nom?' selected':'')+'>'+esc(m.nom)+(m.serie?' — '+esc(m.serie):'')+(m.actif?'':' (hors service)')+'</option>').join('')+'</select></td></tr>').join('')+'</tbody></table></section>';
-    h+='<section class="card" style="margin-top:16px"><h2>4. Importer</h2><p class="hint" style="margin:0 0 10px">Les essais gardent leurs n° '+nums[0]+' à '+nums[nums.length-1]+' ; les nouveaux essais du frittage continuent à 136. Refusé par Google si des essais portent déjà ces numéros.</p>'+
+    h+='<section class="card" style="margin-top:16px"><h2>4. Importer</h2><p class="hint" style="margin:0 0 10px">Les essais gardent leurs n° '+nums[0]+' à '+nums[nums.length-1]+' ; les nouveaux essais du frittage continuent à 136. Refusé par le serveur si des essais portent déjà ces numéros.</p>'+
       '<button class="btn pri" data-rd="import-envoyer"'+(I.envoi?' disabled aria-busy="true"':'')+'>'+svg('version')+(I.envoi?'Import en cours…':'Importer les '+l.length+' essais')+'</button></section>';
   }
   return h;
@@ -7412,7 +7448,7 @@ async function actionRd(b){
     if(manque2){R0.msg=['err','<b>'+manque2+'</b>'];return haut()}
     const sauve={b:clone(R0.b),orig:clone(R0.orig),sec};
     enregistrerRd(sec,x,R0.orig,(neuf?'nouvel essai':'essai '+rdNum(R0.orig))+' « '+x.titre.slice(0,40)+' »',()=>{const r2=R();Object.assign(r2,{sec:sauve.sec,vue:'form',b:sauve.b,orig:sauve.orig,sale:true})});
-    R0.vue='fiche';R0.id=x.id;R0.b=null;R0.orig=null;R0.sale=false;R0.c=null;R0.msg=neuf?['info','Essai envoyé à Google : son numéro arrive dans un instant.']:null;
+    R0.vue='fiche';R0.id=x.id;R0.b=null;R0.orig=null;R0.sale=false;R0.c=null;R0.msg=neuf?['info','Essai envoyé au serveur : son numéro arrive dans un instant.']:null;
     return haut();
   }
   // Fiche : avancement à la main, résultats, conclusion, photos.
@@ -7485,10 +7521,10 @@ async function rdFichier(el){
 function vPC(){
   const p=P(S.page);
   if(p.id==='aide')return enTete('aide','Comment se servir de la console en ligne.')+'<section class="card det">'+
-    '<h3>Se connecter</h3><p>Votre nom et votre code de la console (8 caractères au moins, différent du code des tablettes). Le code est donné par le responsable d’atelier.</p>'+
+    '<h3>Se connecter</h3><p>Votre nom et votre code de la console (8 caractères au moins, différent du code des tablettes). Le code est donné par le responsable Lynk.</p>'+
     '<h3>Ce que vous voyez</h3><p>Le menu ne montre que les parties ouvertes pour vous, et seulement vos secteurs. Chaque partie est en <b>lecture</b> ou en <b>modification</b>, selon ce que le responsable d’atelier a ouvert pour vous.</p>'+
     (CONSOLE_PC?'':'<h3>Application</h3><p>Sur un ordinateur ou un téléphone, « Installer l’application » (bouton en bas du menu, ou menu du navigateur) ajoute la console comme une application, avec son icône et sa propre fenêtre. Elle se met à jour toute seule : « Nouvelle version disponible » → « Recharger ». Fermer sa fenêtre ferme aussi la session.</p>')+
-    '<h3>Sécurité</h3><ul><li>Déconnexion automatique après 10 minutes sans activité.</li><li>Après 5 codes faux, le compte est bloqué 15 minutes. Si votre compte est bloqué sans raison, prévenez le responsable d’atelier.</li><li>Sur un ordinateur partagé, touchez « Se déconnecter » en partant.</li></ul></section>';
+    '<h3>Sécurité</h3><ul><li>Déconnexion automatique après 10 minutes sans activité.</li><li>Après 5 codes faux, le compte est bloqué 15 minutes. Si votre compte est bloqué sans raison, prévenez le responsable Lynk.</li><li>Sur un ordinateur partagé, touchez « Se déconnecter » en partant.</li></ul></section>';
   return enTete(p.id,'Cette partie se fait sur le PC de l’atelier (console du PC).')+'<div class="msg info">'+svg('aide')+'<div>La console en ligne ne fait pas encore cette partie : ouvrez la <b>console du PC</b> de l’atelier.</div></div>';
 }
 ['aide'].forEach(id=>PAGES[id]=async()=>vPC());
@@ -7546,7 +7582,7 @@ function essaiReglages(){
   // Preuve « rien ne part » en tête de la colonne (toujours visible).
   const nb=e.nbRefus||0;
   h='<div class="essai-garde'+(nb?' ko':'')+'" role="status" style="margin:0 0 14px">'+svg(nb?'alerte':'ok')+'<div><b>'+(nb?nb+' envoi'+(nb>1?'s':'')+' vers l’extérieur BLOQUÉ'+(nb>1?'S':''):'Aucun envoi vers l’extérieur')+'</b>'+ // l'icône ✓ est déjà là (B11 : « ✓ ✓ 0 envoi »)
-    '<small>'+e.appels+' échange'+(e.appels>1?'s':'')+' avec l’imitation de Google (dans ce navigateur). Rien ne part vers Google, les tablettes, la télé, la console ni la Sheet.'+
+    '<small>'+e.appels+' échange'+(e.appels>1?'s':'')+' avec l’imitation du serveur (dans ce navigateur). Rien ne part vers le serveur, les tablettes, la télé, la console ni la base de l’atelier.'+
     (nb?' Dernier refus : '+esc(e.refus[e.refus.length-1].type+' → '+e.refus[e.refus.length-1].adresse):'')+'</small></div></div>'+h;
   h+='<div class="essai-actions"><button class="btn" data-essai="recharger">'+svg('accueil')+'Revenir à l’accueil de la tablette</button>'+
     (ESSAI.confirme?'<span class="hint">Tout ce qui a été fait sur la tablette d’essai sera effacé (rien de réel).</span><button class="btn" data-essai="zero-ok" style="background:var(--err);color:#fff;border-color:var(--err)">Oui, tout remettre à zéro</button><button class="btn" data-essai="zero-non">Non</button>'
@@ -8383,7 +8419,7 @@ function tempsOpGardes(){
   if(F.mode!=='google'||!F.d)return true;
   return F.d.tempsOp===true;
 }
-const MSG_SCRIPT_TEMPS_OP='<div class="msg warn" style="margin:0 0 12px">'+svg('alerte')+'<div><b>Script Google à mettre à jour</b> : la préparation, le déchargement et les productions à la suite ne seraient pas gardés par le script en ligne. Ces champs s’ouvriront quand le nouveau script sera en ligne.</div></div>';
+const MSG_SCRIPT_TEMPS_OP='<div class="msg warn" style="margin:0 0 12px">'+svg('alerte')+'<div><b>Script du serveur à mettre à jour</b> : la préparation, le déchargement et les productions à la suite ne seraient pas gardés par le script en ligne. Ces champs s’ouvriront quand le nouveau script sera en ligne.</div></div>';
 // Copie de travail : chaque secteur = son brouillon (s'il existe) sinon sa part publiée ; un secteur modifié et pas encore
 // enregistré est gardé tel quel (jamais écrasé par une relecture).
 function rebatir(){
@@ -8425,11 +8461,11 @@ async function chargerLocal(){
 function bandeauEssai(){
   if(F.mode!=='local'){
     const x=lireLocal(),n=x&&x.secteurs?Object.values(x.secteurs).reduce((t,p)=>t+((p&&p.etapes)||[]).length,0):0;
-    return n?'<div class="fx-essai" role="note">'+svg('alerte')+'<div><b>Un essai est gardé sur ce PC</b> ('+n+' case(s), dessinées avant la mise à jour du script Google). Il n’est pas dans le flux : exportez-le en .json pour l’importer ici, ou effacez-le.'+
+    return n?'<div class="fx-essai" role="note">'+svg('alerte')+'<div><b>Un essai est gardé sur ce PC</b> ('+n+' case(s), dessinées avant la mise à jour du script du serveur). Il n’est pas dans le flux : exportez-le en .json pour l’importer ici, ou effacez-le.'+
       '<div class="row" style="margin-top:8px"><button class="btn" data-fx="local-exporter">'+svg('fx-fichier')+'Exporter l’essai (.json)</button><button class="btn" data-fx="local-effacer">'+svg('fx-suppr')+'Effacer l’essai de ce PC</button></div></div></div>':'';
   }
-  return '<div class="fx-essai" role="note">'+svg('alerte')+'<div><b>MODE ESSAI SUR CE PC — rien n’est envoyé à Google ni aux tablettes.</b><br>Le script Google n’est pas encore à jour pour le flux de l’atelier : vous pouvez dessiner, importer et exporter, mais le brouillon reste dans ce navigateur, sur ce PC seulement. Il ne peut être ni proposé ni publié. Dès que le nouveau script Google sera en ligne (par le responsable), importez ici le fichier .json exporté.'+
-    '<div class="row" style="margin-top:8px"><button class="btn" data-fx="local-effacer">'+svg('fx-suppr')+'Effacer l’essai de ce PC</button><button class="btn" data-fx="local-reessayer">'+svg('actualiser')+'Réessayer avec Google</button></div></div></div>';
+  return '<div class="fx-essai" role="note">'+svg('alerte')+'<div><b>MODE ESSAI SUR CE PC — rien n’est envoyé au serveur ni aux tablettes.</b><br>Le script du serveur n’est pas encore à jour pour le flux de l’atelier : vous pouvez dessiner, importer et exporter, mais le brouillon reste dans ce navigateur, sur ce PC seulement. Il ne peut être ni proposé ni publié. Dès que le nouveau script du serveur sera en ligne (par le responsable), importez ici le fichier .json exporté.'+
+    '<div class="row" style="margin-top:8px"><button class="btn" data-fx="local-effacer">'+svg('fx-suppr')+'Effacer l’essai de ce PC</button><button class="btn" data-fx="local-reessayer">'+svg('actualiser')+'Réessayer avec le serveur</button></div></div></div>';
 }
 
 // --- Flux affichés : futur (brouillon) et actuel (publié) ------------------------------------------------------------
@@ -8535,7 +8571,7 @@ const brouillonCommun=()=>F.d&&F.d.brouillon?F.d.brouillon.commun||null:null;
 const partEnvoi=p=>({etapes:p.etapes.filter(e=>!e.masque).map(e=>FF.normaliserEtape(e)),liens:p.liens.map(l=>FF.normaliserLien(l)).filter(Boolean),groupes:clone(p.groupes||[])});
 async function enregistrer(){
   if(F.envoi)return;
-  if(F.mode==='local'){if(ecrireLocal()){F.sale={};F.communSale=false;F.msg=['ok','Gardé sur ce PC (mode essai). Rien n’est envoyé à Google.']}return}
+  if(F.mode==='local'){if(ecrireLocal()){F.sale={};F.communSale=false;F.msg=['ok','Gardé sur ce PC (mode essai). Rien n’est envoyé au serveur.']}return}
   F.envoi=true;const faits=[];
   try{
     for(const s of Object.keys(F.sale).filter(x=>F.sale[x])){
@@ -8555,7 +8591,7 @@ async function enregistrer(){
   }finally{F.envoi=false}
 }
 async function action(op,extra,ok){
-  if(F.mode==='local'){F.msg=['warn','Impossible en mode essai : le script Google doit d’abord être mis à jour.'];return null}
+  if(F.mode==='local'){F.msg=['warn','Impossible en mode essai : le script du serveur doit d’abord être mis à jour.'];return null}
   const j=await appel(op,Object.assign({perim:F.d.perimetre},extra));
   if(j.status===200){if(j.data&&j.data.perimetres)recevoir(j.data);F.msg=['ok',ok];return j}
   if(j.status===409&&j.data&&j.data.lu){recevoir(j.data.lu)}
@@ -8616,14 +8652,14 @@ function boiteConflit(){
     m=Object.assign(FF.fluxVide(),{etapes:F.trav.secteurs[s].etapes,liens:F.trav.secteurs[s].liens,groupes:F.trav.secteurs[s].groupes,familles:pub.familles,reglages:pub.reglages,nom:pub.nom})}
   const diff=FF.differencesFlux(a,m);
   return '<div class="msg warn fx-conflit" role="alert">'+svg('alerte')+'<div><b>'+esc(F.conflit.msg)+'</b><br>Rien n’a été enregistré. Votre modification est encore à l’écran.'+
-    '<p style="margin:8px 0 0"><b>Si vous gardez votre version, elle remplacera celle de Google :</b> '+esc(diff.resume)+'.</p>'+listeDiffCourte(a,m,diff)+
-    '<div class="row" style="margin-top:8px"><button class="btn" data-fx="conflit-abandon">Prendre la version de Google (abandonner ma modification)</button><button class="btn pri" data-fx="conflit-garder">Garder ma version (remplace celle de Google)</button></div></div></div>';
+    '<p style="margin:8px 0 0"><b>Si vous gardez votre version, elle remplacera celle du serveur :</b> '+esc(diff.resume)+'.</p>'+listeDiffCourte(a,m,diff)+
+    '<div class="row" style="margin-top:8px"><button class="btn" data-fx="conflit-abandon">Prendre la version du serveur (abandonner ma modification)</button><button class="btn pri" data-fx="conflit-garder">Garder ma version (remplace celle du serveur)</button></div></div></div>';
 }
 function listeDiffCourte(a,f,diff){
   const nom=(id,x)=>{const e=x.etapes.find(y=>y.id===id);return e?e.nom:id};
   const li=[];
   diff.etapes.ajoutes.forEach(id=>li.push('+ '+nom(id,f)+' (seulement dans votre version)'));
-  diff.etapes.retires.forEach(id=>li.push('✕ '+nom(id,a)+' (seulement dans la version de Google)'));
+  diff.etapes.retires.forEach(id=>li.push('✕ '+nom(id,a)+' (seulement dans la version du serveur)'));
   diff.etapes.modifies.forEach(x=>li.push('• '+nom(x.id,f)+' : '+x.champs.map(c=>FLUX_CHAMPS[c]||c).join(', ')));
   diff.deplacees.forEach(id=>li.push('↔ '+nom(id,f)+' déplacée'));
   if(diff.liens.ajoutes.length+diff.liens.retires.length+diff.liens.modifies.length)li.push('• flèches : '+FF.differencesFlux({etapes:[],liens:a.liens,familles:[],groupes:[],reglages:{},nom:''},{etapes:[],liens:f.liens,familles:[],groupes:[],reglages:{},nom:''}).resume);
@@ -9039,7 +9075,7 @@ async function importer(){
     F.pile.push(instantane());
     secs.forEach(s=>{F.trav.secteurs[s]=FF.partSecteur(g,s)});
     if(I.commun)F.trav.commun={familles:g.familles,reglages:g.reglages,nom:g.nom};
-    ecrireLocal();F.imp=null;F.sel=null;F.selection=[];F.msg=['ok','Importé dans l’essai sur ce PC : '+g.etapes.length+' case(s). Rien n’est envoyé à Google.'];return;
+    ecrireLocal();F.imp=null;F.sel=null;F.selection=[];F.msg=['ok','Importé dans l’essai sur ce PC : '+g.etapes.length+' case(s). Rien n’est envoyé au serveur.'];return;
   }
   if(fluxSale()){F.msg=['warn','Enregistrez ou annulez d’abord vos modifications en cours.'];return}
   // Remplacer : versions des brouillons occupés montrés à la personne (2026-11-27 : le script refuse sans elles).
@@ -9166,7 +9202,7 @@ async function pageValid(){
   const txt='Les brouillons des secteurs : publiez-les secteur par secteur (ou refusez-les avec un motif). Chaque publication est gardée : on peut la comparer ou la recopier dans le brouillon.';
   if(!F.d)return erreurLecture('f-valid',txt);
   let h=enTete('f-valid',txt)+bandeauEssai()+msgV()+choixPerimetre();
-  if(F.mode==='local')return '<div data-fxzone="1">'+h+'<div class="card vide">La validation se fait avec Google : mettez d’abord le nouveau script Google en ligne.</div></div>';
+  if(F.mode==='local')return '<div data-fxzone="1">'+h+'<div class="card vide">La validation se fait avec le serveur : mettez d’abord le nouveau script du serveur en ligne.</div></div>';
   const V=F.valid,B=F.d.brouillon||{secteurs:{},commun:null},a=actuel(),parts=Object.keys(B.secteurs).filter(s=>!B.secteurs[s].masque).concat(B.commun?['commun']:[]);
   h+='<section class="card" style="margin-bottom:14px"><h2>'+svg('f-valid')+'Brouillons à publier</h2>';
   if(!parts.length)h+='<p class="hint" style="margin:0">○ Aucun brouillon : tout est publié'+(F.d.publie?' (révision '+F.d.publie.rev+', le '+quand(F.d.publie.publieLe)+' par '+esc(F.d.publie.publiePar)+')':'')+'.</p>';
@@ -9183,7 +9219,7 @@ async function pageValid(){
     });
     h+='</tbody></table></div>'+(av.length>1?'<div class="row" style="margin-top:10px"><button class="btn pri" data-fx="publier-tout" data-p="'+esc(av.join(','))+'">'+svg('ok')+'Publier tout ce qui est à valider ('+av.length+')</button></div>':'');
   }
-  h+='<p class="hint" style="margin:10px 0 0">Avant chaque publication, Google contrôle le flux obtenu : une flèche vers une case retirée d’un autre secteur est refusée (publiez alors les deux secteurs ensemble).</p></section>';
+  h+='<p class="hint" style="margin:10px 0 0">Avant chaque publication, le serveur contrôle le flux obtenu : une flèche vers une case retirée d’un autre secteur est refusée (publiez alors les deux secteurs ensemble).</p></section>';
   // Versions publiées (gardées) : comparer, recopier dans le brouillon.
   if(!V.versions){const j=await appel('flux-versions-lire',{perim:F.d.perimetre});V.versions=j.status===200?j.data.versions:[]}
   h+='<section class="card" style="margin-bottom:14px"><h2>'+svg('horloge')+'Versions publiées</h2>'+(V.versions.length?'<div class="fx-tcadre"><table><thead><tr><th>Rév.</th><th>Date</th><th>Par</th><th>Secteurs publiés</th><th></th></tr></thead><tbody>'+V.versions.map(x=>'<tr><td><b>'+x.rev+'</b>'+(F.d.publie&&F.d.publie.rev===x.rev?' <span class="tag ok">✓ actuelle</span>':'')+'</td><td>'+esc(x.date)+'</td><td>'+esc(x.par)+'</td><td>'+esc(x.parts)+'</td><td><div class="row">'+
@@ -9192,7 +9228,7 @@ async function pageValid(){
   h+='</section>';
   if(!V.journal){const j=await appel('flux-journal-lire',{ecran:'f-valid',perim:F.d.perimetre,limite:100});V.journal=j.status===200?j.data.lignes:[]}
   h+='<section class="card"><h2>'+svg('fx-liste')+'Journal du flux</h2>'+(V.journal.length?'<div class="fx-tcadre"><table><thead><tr><th>Quand</th><th>Qui</th><th>Secteur</th><th>Quoi</th><th>État</th></tr></thead><tbody>'+V.journal.map(x=>'<tr><td>'+esc(x.date)+'</td><td>'+esc(x.personne)+'</td><td>'+esc(x.secteur)+'</td><td style="white-space:normal">'+esc(x.quoi)+'</td><td>'+(x.etat==='publié'?'<span class="tag ok">✓ publié</span>':x.etat==='refusé'?'<span class="tag err">✕ refusé</span>':x.etat==='à valider'?'<span class="tag acc">• à valider</span>':esc(x.etat))+'</td></tr>').join('')+'</tbody></table></div>':'<p class="hint" style="margin:0">Rien dans le journal.</p>')+
-    '<p class="hint" style="margin:6px 0 0">Le journal complet est dans la Google Sheet, onglet « Flux — journal ».</p></section>';
+    '<p class="hint" style="margin:6px 0 0">Le journal complet est dans la base de l’atelier, onglet « Flux — journal ».</p></section>';
   return '<div data-fxzone="1">'+h+'</div>';
 }
 
@@ -9204,7 +9240,7 @@ async function pageDroits(){
   const D=F.dr,txt='Pour chaque manager : les secteurs dont il voit le flux et, pour chaque écran du flux, Masqué, Lecture ou Modification. Le plus petit des deux s’applique. Comme « Accès des managers ».';
   await charger('f-valid');
   let h=enTete('f-droits',txt)+bandeauEssai()+msgV();
-  if(F.mode==='local')return '<div data-fxzone="1">'+h+'<div class="card vide">Les droits du flux se règlent avec Google : mettez d’abord le nouveau script Google en ligne.</div></div>';
+  if(F.mode==='local')return '<div data-fxzone="1">'+h+'<div class="card vide">Les droits du flux se règlent avec le serveur : mettez d’abord le nouveau script du serveur en ligne.</div></div>';
   if(!D.data){const j=await appel('flux-droits-lire',{});if(j.status!==200)return h+refus({status:j.status,error:j.data&&j.data.error});D.data=j.data}
   const data=D.data,secs=data.secteurs,ecr=data.ecrans,comptes=data.comptes.filter(c=>!c.admin).sort((a,b)=>String(a.nom).localeCompare(String(b.nom),'fr'));
   if(D.msg)h+='<div class="msg '+D.msg[0]+'" role="status">'+svg(D.msg[0]==='ok'?'ok':'alerte')+'<div>'+D.msg[1]+'</div></div>';
@@ -9344,7 +9380,7 @@ document.addEventListener('click',async e=>{
       if(a==='lien-toutes')l.familles=[];if(a==='lien-famille')l.familles=l.familles.includes(v)?l.familles.filter(x=>x!==v):l.familles.concat(v);if(a==='lien-reprise')l.reprise=!l.reprise});return redessiner()}
     if(a==='enregistrer'){await enregistrer();return redessiner()}
     if(a==='tout-annuler'){F.sale={};F.communSale=false;F.pile=[];F.refaire=[];F.conflit=null;if(F.mode==='local'){F.trav=null;F.d=null}else rebatir();F.msg=['info','Modifications annulées.'];return chargerPage()}
-    if(a==='conflit-abandon'){const s=F.conflit&&F.conflit.sec;if(s==='commun')F.communSale=false;else if(s)F.sale[s]=false;F.conflit=null;F.pile=[];F.refaire=[];rebatir();F.msg=['info','Version de Google affichée.'];return redessiner()}
+    if(a==='conflit-abandon'){const s=F.conflit&&F.conflit.sec;if(s==='commun')F.communSale=false;else if(s)F.sale[s]=false;F.conflit=null;F.pile=[];F.refaire=[];rebatir();F.msg=['info','Version du serveur affichée.'];return redessiner()}
     if(a==='conflit-garder'){F.conflit=null;await enregistrer();return redessiner()}
     if(a==='proposer'){await proposer([b.dataset.p]);return redessiner()}
     if(a==='publier'){await publier([b.dataset.p]);F.valid.versions=null;F.valid.journal=null;return redessiner()}
